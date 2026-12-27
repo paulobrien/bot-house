@@ -22,6 +22,10 @@ BotDeck shows real weather, tasks and what its agent is doing in the room. The r
 
 The character does more than that, but a file's `when` still has only the first six, so that old files work. At the desk and in a nap it wears what it has for `work`, and for anything it does standing up, what it has for `idle`.
 
+## It draws less when a device is slow
+
+There is no setting for quality. The room starts with less fur on a touch screen, and goes down a level after three seconds of slow frames. It does not go back up until the page is loaded again, so that it never switches back and forth. The picture sheet is always drawn in full.
+
 ## Plain JavaScript
 
 The house standard is TypeScript. The room was written as JavaScript that runs in the browser, in a worker and on the command line without a build, with type files for BotDeck. Converting it would change every file for little gain to people who use it. New modules may use TypeScript.

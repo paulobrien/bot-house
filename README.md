@@ -115,7 +115,8 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
 - There is one room. The seasons are those of the northern half of the world, unless you choose one.
-- The lamp, curtains, globe and cat can only be clicked, not reached with a keyboard.
+- Turning the room takes a mouse or a finger. Everything else can be done with a keyboard: **Room** has buttons for the things in it.
+- On phones, tablets and slow computers it draws less finely, to run smoothly and save the battery.
 - The page is in English only.
 - Tested in Chrome on Windows. Safari, Firefox, phones and screen readers have not been tested properly yet.
 

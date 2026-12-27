@@ -165,6 +165,10 @@ button[aria-pressed='true'],
 button[aria-pressed='true']:hover {
   background: var(--pds-primary-hover);
 }
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .plain {
   border: 1px solid var(--pds-input-border);
 }

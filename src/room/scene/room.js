@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { readCharacter } from './character.js'
 import jolly from './characters/jolly.json'
+import { thin } from './fur.js'
 import { OWN_HABITS, STINTS, partOfDay } from './habits.js'
 import { music } from './music.js'
 import { SEASON_NAMES, WEATHERS, seasonOf } from './outside.js'
@@ -16,8 +17,21 @@ export { DECOR } from './decor.js'
 /** The character that every room starts with, as a file. */
 export const DEFAULT_CHARACTER = jolly
 
-const FRAME_MS = 31 // 30 a second at most
-const RATIO = 2
+/**
+ * How finely it draws: the share of the fur's layers, the most dots for each of the page's, how
+ * many frames one drawing of the shadows lasts, and the least time between two frames. It goes down these on a device that cannot keep up.
+ */
+const LEVELS = [
+  { fur: 1, ratio: 2, shadows: 1, frame: 31 }, // 30 a second at most
+  { fur: 0.6, ratio: 2, shadows: 2, frame: 31 },
+  { fur: 0.6, ratio: 1.5, shadows: 2, frame: 31 },
+  { fur: 0.4, ratio: 1.2, shadows: 2, frame: 47 },
+  { fur: 0.3, ratio: 0.8, shadows: 3, frame: 63 },
+]
+/** After slow frames that last this long together, more or less in a row, it goes down one. */
+const SLOW_MS = 3000
+/** The most that one frame counts for, as a page that was away for a while is not slow. */
+const MOST_MS = 1000
 // How far off, beside the usual distance
 const NEAREST = 0.3
 const FURTHEST = 1.2
@@ -56,6 +70,7 @@ export function makeRoom(
     stencil: true,
   })
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.setClearColor(0, 0)
@@ -121,8 +136,10 @@ export function makeRoom(
   const target = middle.clone()
   const gap = new THREE.Vector3()
   let close = false
-  let sharp = RATIO
+  // Phones and tablets are small enough that finer fur would not be seen, and run on a battery.
+  let level = matchMedia('(pointer: coarse)').matches ? 1 : 0
   let slow = 0
+  let frames = 0
   let reach = 16
   const within = (value, least, most, usual) =>
     Number.isFinite(value) ? Math.min(most, Math.max(least, value)) : usual
@@ -139,7 +156,7 @@ export function makeRoom(
   function size() {
     const { clientWidth: w, clientHeight: h } = holder
     if (!w || !h) return false
-    renderer.setPixelRatio(Math.min(devicePixelRatio, sharp))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].ratio))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -243,6 +260,7 @@ export function makeRoom(
 
     moveCamera(dt ? 1 - Math.exp(-dt * 3.5) : 1)
     controls.update()
+    if (!dt || frames++ % LEVELS[level].shadows === 0) renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camera)
     if (!seen) {
       seen = true
@@ -260,6 +278,13 @@ export function makeRoom(
   }
 
   // ---- Playing and pausing ----
+  function lighten(next) {
+    level = Math.min(LEVELS.length - 1, next)
+    slow = 0
+    thin(scene, LEVELS[level].fur)
+    size()
+  }
+  thin(scene, LEVELS[level].fur)
   let ready = false
   let seen = false
   let playing = false
@@ -271,15 +296,11 @@ export function makeRoom(
     if (ready && !playing && !gone && holder.clientWidth) draw(0)
   }
   function frame(ms) {
-    if (before && ms - before < FRAME_MS) return
+    const { frame: least } = LEVELS[level]
+    if (before && ms - before < least) return
     const passed = before ? ms - before : 16
-    // Draws less finely on a device that cannot keep up.
-    slow = passed > 48 && passed < 500 ? slow + 1 : Math.max(0, slow - 0.5)
-    if (slow > 45 && sharp > 0.8) {
-      sharp = Math.min(sharp, devicePixelRatio) * 0.75
-      slow = 0
-      size()
-    }
+    slow = passed > least * 1.55 ? slow + Math.min(passed, MOST_MS) : Math.max(0, slow - passed)
+    if (slow > SLOW_MS && level < LEVELS.length - 1) lighten(level + 1)
     before = ms
     draw(Math.min(0.1, passed / 1000))
   }
@@ -406,11 +427,11 @@ export function makeRoom(
     }
     return found
   }
+  const isLit = () => lamp ?? time !== 'day'
   function touch(thing) {
-    if (thing === 'lamp') {
-      const lit = lamp ?? time !== 'day'
-      lamp = !lit
-    } else if (thing === 'curtains') {
+    if (thing === 'character') return greet()
+    if (thing === 'lamp') lamp = !isLit()
+    else if (thing === 'curtains') {
       closed = !closed
       tell()
     } else if (thing === 'globe') spin = 9
@@ -426,7 +447,9 @@ export function makeRoom(
   canvas.addEventListener('pointerup', (event) => {
     if (Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6 || !ready) return
     const thing = under(event)
-    if (thing !== 'character') return thing && touch(thing)
+    if (thing) touch(thing)
+  })
+  function greet() {
     if (!playing) return
     const { mode, place } = resident
     if (mode === 'note') return pressed?.('note')
@@ -435,7 +458,7 @@ export function makeRoom(
     if (mode === 'sleep' || mode === 'nap') return say('sleep')
     if (mode !== 'dance' && !place) resident.set('wave', now)
     say('hello')
-  })
+  }
   canvas.addEventListener('webglcontextlost', () => {
     if (gone) return
     api.dispose()
@@ -510,6 +533,13 @@ export function makeRoom(
       resident.cheer(now)
       if (resident.mode !== 'sleep') say('cheer')
     },
+    /**
+     * The same as clicking `character`, `lamp`, `curtains`, `record`, `globe`, `cat`, `board` or
+     * `note`, for those who cannot.
+     */
+    touch,
+    /** What has been turned on or closed. */
+    state: () => ({ lamp: isLit(), curtains: closed }),
     /** `clock`, or always `day`, `evening` or `night`. */
     setTime(next) {
       if (next === choice) return
@@ -542,6 +572,7 @@ export function makeRoom(
       if (problems.length) return problems
       try {
         resident.wear(character)
+        thin(resident.root, LEVELS[level].fur)
       } catch (error) {
         return [error.message]
       }
@@ -573,7 +604,18 @@ export function makeRoom(
       canvas.remove()
     },
     /** For checking it. */
-    inside: { stage, resident, renderer, camera, controls, draw, under, now: () => now },
+    inside: {
+      stage,
+      resident,
+      renderer,
+      camera,
+      controls,
+      draw,
+      under,
+      lighten,
+      now: () => now,
+      level: () => level,
+    },
   }
   return api
 }

@@ -7,6 +7,9 @@ export type Saying = 'hello' | 'work' | 'sleep' | 'busy' | 'note' | 'cheer'
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'snow' | 'fog' | 'storm'
 
+export type Thing =
+  'character' | 'lamp' | 'curtains' | 'record' | 'globe' | 'cat' | 'board' | 'note'
+
 export interface Room {
   play(on: boolean): void
   setTime(time: 'clock' | TimeOfDay): void
@@ -24,6 +27,10 @@ export interface Room {
   setNote(on: boolean): void
   /** Something good has happened. */
   cheer(): void
+  /** The same as clicking it, for those who cannot. */
+  touch(thing: Thing): void
+  /** Whether the lamp is on, and the curtains closed. */
+  state(): { lamp: boolean; curtains: boolean }
   /** Returns what is wrong with the file, if anything. */
   wear(file: unknown): string[]
   picture(): HTMLCanvasElement

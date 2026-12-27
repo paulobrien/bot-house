@@ -2,6 +2,9 @@ import * as THREE from 'three'
 
 export const furUniforms = { uTime: { value: 0 } }
 
+/** Draws all the fur in something with only a share of its layers, which is quicker. */
+export const thin = (thing, share) => thing.traverse((each) => each.userData.thin?.(share))
+
 /** A shape that bends with an arm. */
 export function bending(geometry, material, skeleton) {
   const mesh = new THREE.SkinnedMesh(geometry, material)
@@ -38,21 +41,23 @@ export function fur(
     vertexColors: marked,
   })
   const n = (x) => x.toFixed(4)
+  const last = { value: shells - 1 }
   // Without this, shapes with different settings would share one program.
   material.customProgramCacheKey = () =>
-    `fur ${length} ${shells} ${fine} ${face ? Object.values(face).join() : ''} ${hides}`
+    `fur ${length} ${fine} ${face ? Object.values(face).join() : ''} ${hides}`
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = furUniforms.uTime
+    shader.uniforms.uLast = last
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        uniform float uTime; varying float vH; varying vec3 vP;${hides ? ' attribute vec2 hide; varying vec2 vHide;' : ''}`,
+        uniform float uTime; uniform float uLast; varying float vH; varying vec3 vP;${hides ? ' attribute vec2 hide; varying vec2 vHide;' : ''}`,
       )
       .replace(
         '#include <begin_vertex>',
         `${hides ? '\n        vHide = hide;' : ''}
-        vH = float(gl_InstanceID) / ${n(shells - 1)};
+        vH = float(gl_InstanceID) / uLast;
         vP = position;
         vec3 lean = vec3(sin(uTime * 1.3 + position.y * 7.0) * .12, -.55, cos(uTime * 1.1 + position.x * 6.0) * .1);
         vec3 transformed = position + (normal * vH + lean * vH * vH) * ${n(length)};`,
@@ -105,6 +110,12 @@ export function fur(
   mesh.frustumCulled = false
   mesh.receiveShadow = true
   const group = new THREE.Group()
+  group.userData.thin = (share) => {
+    const count = Math.min(shells, Math.max(5, Math.round(shells * share)))
+    last.value = count - 1
+    if (skeleton) mesh.geometry.instanceCount = count
+    else mesh.count = count
+  }
   group.add(mesh)
   if (shadow) {
     // One plain copy throws the shadow, which costs far less.

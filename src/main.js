@@ -80,6 +80,17 @@ try {
   message('This browser cannot show 3D, which the room needs.')
 }
 
+/** The buttons for things in the room, which can also change by themselves or with a click. */
+function things() {
+  const { lamp, curtains } = room.state()
+  const thing = (name) => document.querySelector(`[data-thing="${name}"]`)
+  press(thing('lamp'), lamp)
+  press(thing('record'), kept.sound && kept.doing === 'dance')
+  thing('curtains').textContent = curtains ? 'Open the curtains' : 'Close the curtains'
+  thing('cat').hidden = kept.pet === 'none'
+  // These move, which nothing does while it is paused.
+  for (const name of ['character', 'globe', 'cat']) thing(name).disabled = kept.paused
+}
 const press = (button, on) => button.setAttribute('aria-pressed', String(on))
 function light() {
   const time = kept.time === 'clock' ? timeOfDay(clock().hours) : kept.time
@@ -110,6 +121,7 @@ function show() {
   room.sound(kept.sound)
   room.closeUp(kept.close)
   room.play(!kept.paused)
+  things()
 }
 
 // ---- Its character ----
@@ -209,7 +221,16 @@ if (room) {
     button.onclick = () => keep({ doing: button.dataset.doing, paused: false })
   }
   $('character').onclick = () => $('panel').showModal()
-  $('room').onclick = () => $('room-panel').showModal()
+  $('room').onclick = () => {
+    things()
+    $('room-panel').showModal()
+  }
+  for (const button of document.querySelectorAll('[data-thing]')) {
+    button.onclick = () => {
+      room.touch(button.dataset.thing)
+      things()
+    }
+  }
   for (const [panel, shut] of [
     [$('panel'), $('shut')],
     [$('room-panel'), $('room-shut')],

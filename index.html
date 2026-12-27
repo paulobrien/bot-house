@@ -17,7 +17,7 @@
       <h1 class="only-read">Muse Room</h1>
       <div id="view" role="img"></div>
       <p id="loading" role="status">Loading…</p>
-      <p id="bubble" hidden></p>
+      <p id="bubble" role="status" hidden></p>
       <p id="message" role="status" hidden></p>
     </main>
     <div id="tools" hidden>
@@ -153,10 +153,17 @@
           </select>
         </label>
       </div>
+      <h3>Things in it</h3>
+      <div class="row">
+        <button type="button" class="plain" data-thing="character">Say hello</button>
+        <button type="button" class="plain" data-thing="lamp">Lamp</button>
+        <button type="button" class="plain" data-thing="curtains">Close the curtains</button>
+        <button type="button" class="plain" data-thing="record">Record player</button>
+        <button type="button" class="plain" data-thing="globe">Spin the globe</button>
+        <button type="button" class="plain" data-thing="cat">Wake the cat</button>
+      </div>
       <p>
-        <small>
-          You can also click the lamp, the curtains, the globe, the record player and the cat.
-        </small>
+        <small>You can also click these in the room.</small>
       </p>
     </dialog>
     <input id="file" type="file" accept=".json,application/json" hidden />

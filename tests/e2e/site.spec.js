@@ -54,6 +54,26 @@ test('keeps how the room is decorated', async ({ page }) => {
   await expect(panel.getByLabel('Outside')).toHaveValue('autumn')
 })
 
+test('reaches what is in the room with the keyboard', async ({ page }) => {
+  await page.getByRole('button', { name: 'Room', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  const panel = page.getByRole('dialog', { name: 'The room' })
+  const lamp = panel.getByRole('button', { name: 'Lamp' })
+  const lit = await lamp.getAttribute('aria-pressed')
+  await lamp.press('Enter')
+  await expect(lamp).toHaveAttribute('aria-pressed', lit === 'true' ? 'false' : 'true')
+  await panel.getByRole('button', { name: 'Close the curtains' }).press('Enter')
+  await expect(panel.getByRole('button', { name: 'Open the curtains' })).toBeFocused()
+  // The room is paused in these tests, and the cat cannot move then.
+  await expect(panel.getByRole('button', { name: 'Wake the cat' })).toBeDisabled()
+  await panel.getByRole('button', { name: 'Record player' }).press('Enter')
+  await expect(panel.getByRole('button', { name: 'Record player' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(panel.getByRole('button', { name: 'Wake the cat' })).toBeEnabled()
+})
+
 test('goes back to the usual if what it kept is no longer a choice', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('muse-room', '{"rug":"gone"}'))
   await page.reload()
