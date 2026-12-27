@@ -42,29 +42,55 @@ const ahead = (by) => ({
   z: seat.z + Math.cos(seat.face) * by,
 })
 
+/** Where the chair at the desk is left, and how far in it rolls for someone of the usual size. */
+export const CHAIR = { x: -1.62, z: 0.47, face: Math.PI / 2, y: 0.14, in: -1.92 }
+
+const armchair = [
+  { at: 0, ...ahead(0.82), face: seat.face },
+  { at: 0.45 },
+  { at: 0.7, squash: 0.9, lean: 0.14, back: 0.6 },
+  {
+    at: 1.12,
+    ...ahead(0.17),
+    y: 0.37,
+    bend: 1.42,
+    squash: 0.93,
+    lean: 0.06,
+    back: 0,
+    up: 0.55,
+    arc: 0.17,
+  },
+  { at: 1.38, squash: 1.03, lean: 0, up: 0.1 },
+  { at: 1.56, ...ahead(0.08), tilt: 0.07, squash: 1, up: 0, y: 0.375 },
+  { at: 1.74, ...ahead(0), tilt: -0.05, y: 0.36 },
+  { at: 1.95, tilt: 0, tuck: 1 },
+]
+
 export const PLACES = {
   // `out` is where the character is standing again on the way out, and `slow` where it stops for a stretch.
-  work: line(
+  work: line([...armchair, { at: 2.35, lap: 1 }], { out: 0.45 }),
+  nap: line([...armchair, { at: 2.6, tilt: 0.05 }], { out: 0.45 }),
+  // There is no room to get in at the desk, so the chair faces the other way, then turns and rolls.
+  desk: line(
     [
-      { at: 0, ...ahead(0.82), face: seat.face },
+      { at: 0, x: CHAIR.x + 0.64, z: CHAIR.z, face: CHAIR.face },
       { at: 0.45 },
       { at: 0.7, squash: 0.9, lean: 0.14, back: 0.6 },
       {
-        at: 1.12,
-        ...ahead(0.17),
-        y: 0.37,
+        at: 1.1,
+        x: CHAIR.x + 0.08,
+        y: CHAIR.y + 0.01,
         bend: 1.42,
         squash: 0.93,
-        lean: 0.06,
+        lean: 0.05,
         back: 0,
-        up: 0.55,
-        arc: 0.17,
+        up: 0.5,
+        arc: 0.15,
       },
-      { at: 1.38, squash: 1.03, lean: 0, up: 0.1 },
-      { at: 1.56, ...ahead(0.08), tilt: 0.07, squash: 1, up: 0, y: 0.375 },
-      { at: 1.74, ...ahead(0), tilt: -0.05, y: 0.36 },
-      { at: 1.95, tilt: 0, tuck: 1 },
-      { at: 2.35, lap: 1 },
+      { at: 1.35, x: CHAIR.x, y: CHAIR.y, squash: 1.03, lean: 0, up: 0.1 },
+      { at: 1.6, squash: 1, up: 0, tuck: 1 },
+      { at: 2.7, face: -Math.PI / 2 },
+      { at: 3.3, x: CHAIR.in },
     ],
     { out: 0.45 },
   ),

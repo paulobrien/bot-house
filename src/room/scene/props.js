@@ -1,0 +1,291 @@
+import * as THREE from 'three'
+import { paint } from './paint.js'
+import { bunch, spot, tube, turned } from './shapes.js'
+
+const PI = Math.PI
+const plain = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...more })
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
+
+function wateringCan() {
+  const tin = plain('#5f8fa3', { roughness: 0.4 })
+  const water = plain('#bfe0ee', { roughness: 0.15 })
+  const can = bunch(
+    spot(new THREE.CylinderGeometry(0.055, 0.065, 0.11, 28), tin, [0, -0.09, 0.02]),
+    spot(
+      tube(
+        [
+          [0, -0.12, 0.07],
+          [0, -0.08, 0.13],
+          [0, -0.02, 0.18],
+        ],
+        0.012,
+      ),
+      tin,
+    ),
+    spot(new THREE.CylinderGeometry(0.026, 0.014, 0.025, 20), tin, [0, -0.01, 0.19], [0.7, 0, 0]),
+    spot(
+      tube(
+        [
+          [0, -0.05, -0.04],
+          [0, 0, -0.03],
+          [0, 0.005, 0.03],
+          [0, -0.035, 0.06],
+        ],
+        0.009,
+      ),
+      tin,
+    ),
+  )
+  const drops = Array.from({ length: 6 }, () => {
+    const drop = spot(new THREE.SphereGeometry(0.008, 10, 8), water)
+    drop.castShadow = false
+    return drop
+  })
+  const object = bunch(bunch(can, ...drops))
+  object.children[0].scale.setScalar(1.3)
+  return { object, can, drops }
+}
+
+function openBook() {
+  const cover = plain('#8c4a3a')
+  const page = new THREE.MeshStandardMaterial({
+    roughness: 1,
+    map: paint(128, 160, (c, w, h) => {
+      c.fillStyle = '#fffaf0'
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = 'rgba(70,70,70,.5)'
+      for (let y = 20; y < h - 14; y += 13) c.fillRect(14, y, 72 + ((y * 7) % 28), 4)
+    }),
+  })
+  const half = (side) => {
+    const g = bunch(
+      spot(box(0.12, 0.17, 0.008), cover, [side * 0.06, 0, 0.008]),
+      spot(box(0.112, 0.158, 0.012), page, [side * 0.056, 0, 0]),
+    )
+    g.rotation.y = side * 0.28
+    return g
+  }
+  const book = bunch(half(-1), half(1))
+  // Its pages are towards the reader.
+  book.rotation.set(0.42, 0, 0)
+  book.scale.setScalar(1.4)
+  return bunch(book)
+}
+
+function mug() {
+  const clay = plain('#f3ead9', { roughness: 0.4 })
+  return bunch(
+    spot(
+      turned(
+        [
+          [0, 0],
+          [0.045, 0],
+          [0.05, 0.01],
+          [0.052, 0.1],
+          [0.046, 0.1],
+          [0.044, 0.02],
+          [0, 0.02],
+        ],
+        { loose: true },
+      ),
+      clay,
+      [0, -0.05, 0],
+    ),
+    spot(new THREE.CylinderGeometry(0.045, 0.045, 0.004, 24), plain('#5b3521'), [0, 0.035, 0]),
+    spot(new THREE.TorusGeometry(0.03, 0.008, 10, 24), clay, [0.058, 0.002, 0]),
+  )
+}
+
+/** An envelope with a heart, held up for whoever is looking. */
+function note() {
+  const paper = new THREE.MeshStandardMaterial({
+    roughness: 0.9,
+    map: paint(256, 176, (c, w, h) => {
+      c.fillStyle = '#fffaf0'
+      c.fillRect(0, 0, w, h)
+      c.strokeStyle = '#c9b48d'
+      c.lineWidth = 6
+      c.strokeRect(3, 3, w - 6, h - 6)
+      c.beginPath()
+      c.moveTo(4, 4)
+      c.lineTo(w / 2, h * 0.6)
+      c.lineTo(w - 4, 4)
+      c.stroke()
+      const [x, y, s] = [w / 2, h * 0.52, 30]
+      c.fillStyle = '#c4603c'
+      c.beginPath()
+      c.moveTo(x, y + s)
+      c.bezierCurveTo(x - s * 1.7, y, x - s * 0.8, y - s * 1.1, x, y - s * 0.3)
+      c.bezierCurveTo(x + s * 0.8, y - s * 1.1, x + s * 1.7, y, x, y + s)
+      c.fill()
+    }),
+  })
+  return bunch(spot(box(0.25, 0.172, 0.01), paper, [0, 0.1, 0.035], [0, 0, -0.08]))
+}
+
+/** Things to carry, each put where the hands are. Only what is in use is shown. */
+export function makeProps() {
+  const water = wateringCan()
+  const all = { water: water.object, read: openBook(), sip: mug(), note: note() }
+  const amounts = Object.fromEntries(Object.keys(all).map((name) => [name, 0]))
+  const object = bunch(...Object.values(all))
+  const middle = new THREE.Vector3()
+  return {
+    object,
+    /** `inUse` is the name of one or null, `pour` is how far the can is tipped, and `hands` are points. */
+    update(inUse, hands, { pour = 0, tip = 0 }, now, dt) {
+      for (const [name, it] of Object.entries(all)) {
+        const amount = (amounts[name] +=
+          ((name === inUse ? 1 : 0) - amounts[name]) * (1 - Math.exp(-dt * 9)))
+        it.visible = amount > 0.03
+        it.scale.setScalar(Math.max(0.01, amount))
+        if (name === 'read') it.position.copy(middle.lerpVectors(...hands, 0.5))
+        else it.position.copy(hands[1])
+      }
+      all.read.position.y += 0.07
+      all.read.position.z += 0.06
+      all.sip.position.z += 0.085
+      all.sip.position.y += 0.02
+      all.sip.rotation.x = -tip
+      water.can.rotation.x = pour * 0.75
+      for (const [i, drop] of water.drops.entries()) {
+        const p = (now * 1.6 + i / water.drops.length) % 1
+        drop.visible = pour > 0.6
+        drop.position.set(Math.sin(i * 5) * 0.015, -0.13 - p * p * 0.3, 0.17 + p * 0.07)
+      }
+    },
+  }
+}
+
+/** The chair at the desk. It turns, rolls, and goes up and down to suit whoever is on it. */
+export function makeChair() {
+  const plush = plain('#5f7f73', { roughness: 1 })
+  const metal = plain('#2b2d2c', { roughness: 0.4 })
+  const cushion = (points) => turned(points, { smooth: 24, round: 40 })
+  const top = bunch()
+  const back = bunch()
+  top.add(
+    back,
+    spot(
+      cushion([
+        [0, -0.075],
+        [0.2, -0.07],
+        [0.245, -0.035],
+        [0.2, -0.004],
+        [0, 0],
+      ]),
+      plush,
+    ),
+  )
+  back.add(
+    spot(
+      cushion([
+        [0, -0.03],
+        [0.19, -0.028],
+        [0.22, 0],
+        [0.19, 0.028],
+        [0, 0.03],
+      ]),
+      plush,
+      [0, 0.34, -0.035],
+      [PI / 2 - 0.1, 0, 0],
+    ),
+    spot(
+      tube(
+        [
+          [0, -0.06, 0.3],
+          [0, -0.05, 0],
+          [0, 0.08, -0.085],
+          [0, 0.3, -0.075],
+        ],
+        0.014,
+      ),
+      metal,
+    ),
+  )
+  const column = spot(new THREE.CylinderGeometry(0.02, 0.028, 1, 18), metal)
+  const feet = bunch()
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * PI * 2
+    const [x, z] = [Math.sin(a) * 0.21, Math.cos(a) * 0.21]
+    feet.add(
+      spot(
+        tube(
+          [
+            [0, 0.075, 0],
+            [x * 0.6, 0.066, z * 0.6],
+            [x, 0.052, z],
+          ],
+          0.013,
+          { steps: 10 },
+        ),
+        metal,
+      ),
+      spot(new THREE.SphereGeometry(0.024, 14, 10), metal, [x, 0.024, z]),
+    )
+  }
+  const object = bunch(feet, column, top)
+  return {
+    object,
+    put({ x, z, turn, high, behind }) {
+      back.position.z = -behind
+      object.position.set(x, 0, z)
+      top.position.y = high
+      top.rotation.y = turn
+      column.scale.y = high - 0.13
+      column.position.y = 0.065 + column.scale.y / 2
+    },
+  }
+}
+
+const PIECES = 110
+/** Paper that bursts out over someone and flutters down. */
+export function makeConfetti() {
+  const at = new Float32Array(PIECES * 3)
+  const speed = new Float32Array(PIECES * 3)
+  const tints = new Float32Array(PIECES * 3)
+  const tint = new THREE.Color()
+  for (let i = 0; i < PIECES; i++) {
+    tint.set(['#e08a4f', '#e3b65f', '#5f9f8a', '#c96f8a', '#6f8fc0'][i % 5])
+    tints.set([tint.r, tint.g, tint.b], i * 3)
+  }
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position', new THREE.BufferAttribute(at, 3))
+  shape.setAttribute('color', new THREE.BufferAttribute(tints, 3))
+  const object = new THREE.Points(
+    shape,
+    new THREE.PointsMaterial({ size: 0.2, vertexColors: true, transparent: true }),
+  )
+  object.frustumCulled = false
+  object.visible = false
+  let age = Infinity
+  return {
+    object,
+    burst(from) {
+      age = 0
+      for (let i = 0; i < PIECES; i++) {
+        at.set([from.x, from.y + 0.35, from.z], i * 3)
+        const a = Math.random() * PI * 2
+        const out = 0.3 + Math.random() * 0.9
+        speed.set([Math.cos(a) * out, 1.2 + Math.random() * 1.5, Math.sin(a) * out], i * 3)
+      }
+      shape.attributes.position.needsUpdate = true
+    },
+    update(now, dt) {
+      age += dt
+      object.visible = age < 4
+      if (!object.visible) return
+      object.material.opacity = Math.min(1, 4 - age)
+      const drag = Math.exp(-dt * 1.6)
+      for (let i = 0; i < PIECES * 3; i += 3) {
+        speed[i] *= drag
+        speed[i + 1] = Math.max(-0.55, speed[i + 1] - dt * 3.2)
+        speed[i + 2] *= drag
+        at[i] += (speed[i] + Math.sin(now * 4 + i) * 0.15) * dt
+        at[i + 1] = Math.max(0.03, at[i + 1] + speed[i + 1] * dt)
+        at[i + 2] += speed[i + 2] * dt
+      }
+      shape.attributes.position.needsUpdate = true
+    },
+  }
+}

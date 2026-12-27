@@ -24,6 +24,7 @@
       <div class="set">
         <button id="play" type="button"></button>
         <button id="character" type="button" aria-haspopup="dialog">Character</button>
+        <button id="room" type="button" aria-haspopup="dialog">Room</button>
       </div>
       <div class="set" role="group" aria-label="What it does">
         <button type="button" data-doing="routine">Auto</button>
@@ -97,6 +98,64 @@
           the character to use it on another device. The room is also a widget in
           <a href="https://github.com/paulobrien/pobdeck">BotDeck</a>, which is open source. It uses
           <a href="/notices.md">other people's work</a>. It is not made or supported by Meta.
+        </small>
+      </p>
+    </dialog>
+    <dialog id="room-panel" aria-labelledby="room-title">
+      <header>
+        <h2 id="room-title">The room</h2>
+        <button id="room-shut" type="button" class="plain">Close</button>
+      </header>
+      <div class="choices">
+        <label>
+          <span>Walls</span>
+          <select data-choice="walls">
+            <option value="sage">Sage</option>
+            <option value="clay">Clay</option>
+            <option value="sky">Sky blue</option>
+            <option value="cream">Cream</option>
+            <option value="plum">Plum</option>
+          </select>
+        </label>
+        <label>
+          <span>Rug</span>
+          <select data-choice="rug">
+            <option value="rings">Rings</option>
+            <option value="stripes">Stripes</option>
+            <option value="checks">Checks</option>
+            <option value="stars">Stars</option>
+          </select>
+        </label>
+        <label>
+          <span>Picture</span>
+          <select data-choice="poster">
+            <option value="sunset">Sunset</option>
+            <option value="mountains">Mountains</option>
+            <option value="moon">Moon</option>
+            <option value="flowers">Flowers</option>
+          </select>
+        </label>
+        <label>
+          <span>Pet</span>
+          <select data-choice="pet">
+            <option value="cat">A cat</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label>
+          <span>Outside</span>
+          <select data-choice="season">
+            <option value="now">The season it is</option>
+            <option value="spring">Spring</option>
+            <option value="summer">Summer</option>
+            <option value="autumn">Autumn</option>
+            <option value="winter">Winter</option>
+          </select>
+        </label>
+      </div>
+      <p>
+        <small>
+          You can also click the lamp, the curtains, the globe, the record player and the cat.
         </small>
       </p>
     </dialog>

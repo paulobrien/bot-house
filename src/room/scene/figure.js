@@ -2,11 +2,16 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeArm, measureArm } from './arms.js'
 import { bending, fur } from './fur.js'
+import { CHAIR } from './places.js'
 import { finishOf } from './finishes.js'
 import { isFur, shapeCharacter, shellsFor } from './shaping.js'
 import { bunch, sheet, tube } from './shapes.js'
 
 const RAD = Math.PI / 180
+/** The keyboard on the desk: where its middle is, and how high its keys are. */
+export const KEYBOARD = { x: -2.255, y: 0.675, z: CHAIR.z }
+/** How high somebody's legs can be to fit under the desk. */
+const UNDER_DESK = 0.585
 const std = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...more })
 const arc = (x, y, w, h) => [-1, -0.6, 0, 0.6, 1].map((t) => [x + t * w, y + h * (1 - t * t)])
 
@@ -340,6 +345,9 @@ export function makeFigure(c) {
   }
   // The laptop goes on top of the legs, and just clear of whatever is worn in front.
   const desk = new THREE.Vector3(0, hip[1] + 0.1, 0.2)
+  let tummy = 0.2
+  // How far back someone reaches who is sitting, for the back of the chair.
+  let behind = 0.2
   // How far the front of someone lying down is above the mattress, for the blanket.
   let high = 0.4
   for (const { joint, when, geometry } of made) {
@@ -352,9 +360,11 @@ export function makeFigure(c) {
     const p = geometry.morphAttributes.position?.[0] ?? geometry.attributes.position
     for (let i = 0; i < p.count; i++) {
       const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]
+      if (joint === 'body' && Math.abs(x) < 0.15 && y > 0.3 && y < 0.75)
+        behind = Math.max(behind, Math.min(0.42, -z))
       if (joint === 'rightLeg') desk.y = Math.max(desk.y, Math.min(0.52, hip[1] + z + 0.03))
       else if (Math.abs(x) < 0.2 && y > 0.44 && y < 0.56)
-        desk.z = Math.max(desk.z, Math.min(0.36, z))
+        tummy = desk.z = Math.max(desk.z, Math.min(0.36, z))
     }
   }
   // Short arms bring it closer, into a soft tummy if need be.
@@ -363,6 +373,18 @@ export function makeFigure(c) {
     (shoulder[0] - 0.095) ** 2 -
     (shoulder[1] - desk.y - 0.022 - size.deep * 0.92) ** 2
   desk.z = Math.max(desk.z - 0.1, Math.min(desk.z, Math.sqrt(Math.max(0.03, reach)) - 0.098))
+  // At the desk: how high to sit, and how far from the keyboard, for the hands to reach it.
+  const sit = Math.min(0.2, Math.max(0.03, UNDER_DESK - desk.y))
+  const apart = (stretch) =>
+    Math.sqrt(
+      Math.max(
+        0.04,
+        (size.long * stretch) ** 2 -
+          (shoulder[0] - 0.1) ** 2 -
+          (shoulder[1] + sit - KEYBOARD.y - size.deep * 0.92) ** 2,
+      ),
+    )
+  const away = Math.max(apart(1.12), Math.min(tummy - 0.02, apart(1.32)))
   for (const { geometry } of made) geometry.dispose()
 
   const face = makeFace(c, surface)
@@ -374,6 +396,7 @@ export function makeFigure(c) {
     desk,
     high,
     hand: size,
+    atDesk: { y: sit, x: KEYBOARD.x + away, behind },
     mouth: face.mouth,
     tuck: (amount) => {
       for (const m of loose) m.morphTargetInfluences[0] = amount

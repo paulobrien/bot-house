@@ -10,10 +10,13 @@ A small 3D room in your browser, with a character living in it who works, wander
 
 ## What it does
 
-- **A character with a day of its own:** it works by day, walks about in the evening and sleeps at night. You can also ask it to work, sleep or dance.
+- **A character with a day of its own:** from nine to five it works at the desk, and the computer is off the rest of the time. Before and after that it uses a laptop in the armchair, and it sleeps from ten until six. In between it waters the plant, reads, has a drink, looks out of the window, strokes the cat or nods off. You can also ask it to work, sleep or dance.
 - **Characters from your assistant:** copy a prompt, send it to your assistant, and open the file it gives you.
 - **Help to get it right:** the room checks each file, says in plain words what to fix, and saves a sheet of pictures for the assistant to compare with the original.
 - **Light that follows your clock,** or stays at day, evening or night.
+- **A window with seasons,** which follow the date, or stay as you choose.
+- **Things to click:** the lamp, curtains, globe, record player and cat.
+- **A room to decorate:** walls, rug and picture, and whether there is a cat.
 - **Music** for dancing, made in the browser.
 - **Nothing to sign in to:** your character and choices stay in your browser.
 
@@ -37,6 +40,7 @@ If your assistant cannot open web pages, use **Copy it with the directions** in 
 
 - **Drag** to turn the room, and scroll or pinch to zoom.
 - **Click the character** to say hello.
+- **Room** has the walls, rug, picture, cat and season.
 - **Pause** stops the drawing altogether. It starts paused if your device is set to reduce motion.
 - **Save the character** gives you its file, to use on another device. **Go back to Jolly** removes it.
 
@@ -110,7 +114,8 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 - Very wide characters, and large tails, can poke out of the blanket in bed.
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
-- There is one room, and the window always shows snow.
+- There is one room. The seasons are those of the northern half of the world, unless you choose one.
+- The lamp, curtains, globe and cat can only be clicked, not reached with a keyboard.
 - The page is in English only.
 - Tested in Chrome on Windows. Safari, Firefox, phones and screen readers have not been tested properly yet.
 

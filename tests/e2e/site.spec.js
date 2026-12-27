@@ -19,6 +19,9 @@ test('has nothing seriously wrong for people who use assistive technology', asyn
   expect(await serious()).toEqual([])
   await page.getByRole('button', { name: 'Character' }).click()
   expect(await serious()).toEqual([])
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  expect(await serious()).toEqual([])
 })
 
 test('opens a character with the keyboard, keeps it, and goes back to Jolly', async ({ page }) => {
@@ -36,6 +39,26 @@ test('opens a character with the keyboard, keeps it, and goes back to Jolly', as
   await page.getByRole('button', { name: 'Character' }).click()
   await page.getByRole('button', { name: 'Go back to Jolly' }).click()
   await expect(panel.getByText('Jolly is back.')).toBeVisible()
+})
+
+test('keeps how the room is decorated', async ({ page }) => {
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  const panel = page.getByRole('dialog', { name: 'The room' })
+  await panel.getByLabel('Walls').selectOption('Plum')
+  await panel.getByLabel('Pet').selectOption('None')
+  await panel.getByLabel('Outside').selectOption('Autumn')
+  await page.reload()
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  await expect(panel.getByLabel('Walls')).toHaveValue('plum')
+  await expect(panel.getByLabel('Pet')).toHaveValue('none')
+  await expect(panel.getByLabel('Outside')).toHaveValue('autumn')
+})
+
+test('goes back to the usual if what it kept is no longer a choice', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('muse-room', '{"rug":"gone"}'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  await expect(page.getByLabel('Rug')).toHaveValue('rings')
 })
 
 test('refuses a damaged file, and keeps the character it had', async ({ page }) => {

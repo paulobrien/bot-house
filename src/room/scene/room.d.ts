@@ -1,6 +1,11 @@
+import type { Decor } from './decor.js'
+
+export { DECOR, type Decor } from './decor.js'
 export type TimeOfDay = 'day' | 'evening' | 'night'
 export type Doing = 'routine' | 'work' | 'sleep' | 'dance'
-export type Saying = 'hello' | 'work' | 'sleep'
+export type Saying = 'hello' | 'work' | 'sleep' | 'busy' | 'note' | 'cheer'
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+export type Weather = 'clear' | 'cloud' | 'rain' | 'snow' | 'fog' | 'storm'
 
 export interface Room {
   play(on: boolean): void
@@ -8,17 +13,29 @@ export interface Room {
   ask(doing: Doing): void
   sound(on: boolean): void
   closeUp(on: boolean): void
+  /** The season is by the month, and the weather by the season, unless they are given. */
+  setOutside(sky: { season?: Season; weather?: Weather | null; south?: boolean }): void
+  decorate(choices: Partial<Decor>): void
+  /** Puts these on the noticeboard, which holds 8. Null is for one with nothing to read. */
+  pinUp(texts: string[] | null): void
+  /** Whether its assistant is doing something, which it does at the desk. */
+  setBusy(on: boolean): void
+  /** Whether there is a note to hold up. */
+  setNote(on: boolean): void
+  /** Something good has happened. */
+  cheer(): void
   /** Returns what is wrong with the file, if anything. */
   wear(file: unknown): string[]
   picture(): HTMLCanvasElement
   dispose(): void
 }
 
-/** Where the room is seen from. */
+/** Where the room is seen from, and what has been moved in it. */
 export interface View {
   round: number
   up: number
   near: number
+  curtains?: boolean
 }
 
 export const DEFAULT_CHARACTER: unknown
@@ -28,13 +45,15 @@ export function timeOfDay(hours: number): TimeOfDay
 export function makeRoom(
   holder: HTMLElement,
   options: {
-    clock: () => { hours: number; minutes: number }
+    clock: () => { hours: number; minutes: number; month?: number }
     bubble: HTMLElement
     words: (what: Saying) => string
     drawn?: () => void
     lost: () => void
     view?: View | null
     viewed?: (view: View) => void
+    /** Someone has touched one of these. The room sees to the others itself. */
+    pressed?: (thing: 'record' | 'board' | 'note') => void
     zoom?: boolean
   },
 ): Room

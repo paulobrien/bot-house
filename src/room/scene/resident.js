@@ -1,20 +1,28 @@
 import * as THREE from 'three'
 import { MODES } from './character.js'
-import { makeFigure } from './figure.js'
+import { KEYBOARD, makeFigure } from './figure.js'
 import { furUniforms } from './fur.js'
 import { BED, EDGE, blanketAt } from './bed.js'
+import { HABITS } from './habits.js'
 import { laptop, onKeys, onLap } from './laptop.js'
-import { HIPS, PLACES, gentle, poseAt } from './places.js'
+import { CHAIR, HIPS, PLACES, gentle, poseAt } from './places.js'
+import { makeProps } from './props.js'
 import { bunch } from './shapes.js'
+import { route } from './walks.js'
 
 /** Places to stroll to, and which way to face there. */
 const SPOTS = [
   { x: 0.55, z: 0.95, face: 0.75 },
-  { x: -1.25, z: 0.55, face: -Math.PI / 2 - 0.25 },
+  { x: -0.85, z: 0.35, face: 0.5 },
   { x: 0.1, z: -1.55, face: Math.PI - 0.3 },
   { x: 0.95, z: 0.2, face: 0.5 },
-  { x: 0.2, z: 1.5, face: 0.95 },
+  { x: 0.7, z: 1.9, face: 0.95 },
 ]
+/** Everything that a character can be doing. A file knows only about `MODES`. */
+const DOING = new Set([...MODES, ...Object.keys(PLACES), ...Object.keys(HABITS)])
+/** What to wear for what a file does not know about. The rest are dressed as if standing still. */
+const DRESSED = { desk: 'work', nap: 'work' }
+const CHEER = 2.6
 
 /** Frees everything a character drew, so that changing characters does not use more and more memory. */
 function discard(thing) {
@@ -40,16 +48,19 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
   tip.add(hop)
   let fig
   let lap
+  const props = makeProps()
 
   function wear(next) {
     // Built first, so that a character that cannot be made leaves the old one in place.
     const made = makeFigure(next)
     const desk = laptop(next.laptop)
+    props.object.removeFromParent()
     if (fig) for (const old of [fig.body, ...fig.legs, lap]) discard(old)
     fig = made
     lap = desk
     onLap(lap, fig)
     hop.add(fig.body, lap)
+    fig.body.add(props.object)
     tip.add(...fig.legs)
     look = next
     fig.show('normal')
@@ -71,7 +82,11 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
     off: { x: 0, y: 0, z: 0, face: 0 },
     then: null,
     edge: EDGE.made,
+    glance: 0,
+    cheer: -9,
+    chair: CHAIR.x,
   }
+  const palms = [new THREE.Vector3(), new THREE.Vector3()]
   // Where each hand is reaching, in the body, and how much it is.
   const hands = [-1, 1].map((side) => ({
     side,
@@ -122,11 +137,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
     at.next = now + 5 + Math.random() * 5
   }
   const walkTo = (x, z, face, then, now) => {
-    at.path = []
-    // The bed and the armchair are both on the right, with the bed's head between them.
-    if (x > 1.3 && root.position.x > 1.3 && Math.abs(z - root.position.z) > 0.6)
-      at.path.push([1.15, 0.1])
-    at.path.push([x, z])
+    at.path = route([root.position.x, root.position.z], [x, z])
     at.face = face
     at.then = then
     enter('walk', now)
@@ -149,9 +160,9 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
     enter('settle', now)
   }
 
-  /** What the character is asked to do: any of the modes. */
+  /** What the character is asked to do: anything in `DOING`. */
   function set(mode, now) {
-    if (at.mode === mode || !MODES.includes(mode)) return
+    if (at.mode === mode || !DOING.has(mode)) return
     if (calm && !['wave', 'dance'].includes(mode)) {
       at.place = PLACES[mode] ? mode : null
       at.off = { x: 0, y: 0, z: 0, face: 0 }
@@ -180,6 +191,9 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
       )
       const s = others[Math.floor(Math.random() * others.length)]
       walkTo(s.x, s.z, s.face, null, now)
+    } else if (HABITS[mode]) {
+      const { x, z, face } = HABITS[mode]
+      walkTo(x, z, face, mode, now)
     } else enter(mode, now)
   }
 
@@ -225,6 +239,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
       bendR: 0.1,
     }
     let snap = 9
+    let [inUse, pour, sup, glance] = [null, 0, 0, 0]
     for (const hand of hands) hand.want = hand.tap = 0
     if (holding) {
       go.left = go.right = 0.09
@@ -249,6 +264,12 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
       }
     }
     const k = at.place && poseAt(PLACES[at.place], at.s)
+    if (at.place === 'desk') {
+      // Each character sits as high and as close as suits it.
+      k.y += (fig.atDesk.y - CHAIR.y) * (k.bend / 1.42)
+      const rolled = Math.max(0, (CHAIR.x - k.x) / (CHAIR.x - CHAIR.in))
+      k.x = k.x > CHAIR.x ? k.x : CHAIR.x + (fig.atDesk.x - CHAIR.x) * rolled
+    }
     let showing = 'normal'
     const t = now - at.since
 
@@ -275,7 +296,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
           at.then = null
           at.want = at.face
           if (PLACES[then]) settle(then, now)
-          else enter('idle', now)
+          else enter(then ?? 'idle', now)
         }
       } else {
         at.want = Math.atan2(dx, dz)
@@ -348,6 +369,89 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
         onKeys(hand.goal, hand.side, fig, Math.sin(now * (1.7 + i * 0.6)) * 0.8 * tap)
         hand.tap = Math.max(0, Math.sin(now * (15 + i * 2.3) + i * 2)) * 0.034 * tap
       }
+    } else if (at.mode === 'desk') {
+      // Types, thinks, and now and then turns round to see who is there.
+      const round = now % 26
+      if (round > 22.5) {
+        glance = 1.75
+        if (round > 23.2) showing = 'smile'
+      } else {
+        const thinking = Math.sin(now * 0.31) > 0.85
+        const tap = thinking ? 0 : Math.max(0, Math.sin(now * 0.8 + 2))
+        go.nod = thinking ? -0.1 : 0.04
+        go.look = Math.sin(now * 0.5) * 0.09
+        for (const [i, hand] of hands.entries()) {
+          hand.want = Math.abs(at.glance) < 0.12 ? 1 : 0
+          hand.goal.set(
+            hand.side * (0.1 + Math.sin(now * (1.7 + i * 0.6)) * 0.04 * tap),
+            KEYBOARD.y + fig.hand.deep * 0.92 - k.y,
+            k.x - KEYBOARD.x,
+          )
+          hand.tap = Math.max(0, Math.sin(now * (15 + i * 2.3) + i * 2)) * 0.03 * tap
+        }
+      }
+    } else if (HABITS[at.mode]) {
+      const { long, face, turn } = HABITS[at.mode]
+      const right = hands[1]
+      // Fetches something, turns round with it, and puts it back.
+      const has = turn === undefined || (t > 1.3 && t < long - 1.3)
+      at.want = turn !== undefined && has ? turn : face
+      const fetching = turn !== undefined && !has
+      if (fetching) {
+        right.want = t > 0.4 && t < long - 0.3 ? 1 : 0
+        right.goal.set(0.16, at.mode === 'read' ? 0.86 : 0.56, 0.42)
+      }
+      if (at.mode === 'water') {
+        pour = t > 1.2 && t < long - 1.2 ? 1 : 0
+        inUse = t < long - 0.3 ? 'water' : null
+        right.want = 1
+        right.goal.set(0.2, 0.68 + pour * 0.06, 0.4)
+        go.lean = pour * 0.07
+        go.nod = 0.12
+      } else if (at.mode === 'read' && has) {
+        inUse = 'read'
+        for (const hand of hands) {
+          hand.want = 1
+          hand.goal.set(hand.side * 0.12, 0.56, 0.4)
+        }
+        go.nod = 0.16
+        go.look = Math.sin(now * 0.9) * 0.1
+      } else if (at.mode === 'sip' && has) {
+        inUse = 'sip'
+        sup = (t - 1.3) % 4 > 2.4 ? 1 : 0
+        right.want = 1
+        right.goal.set(0.13, 0.54, 0.44)
+        if (sup) {
+          right.goal.copy(fig.mouth)
+          right.goal.x += 0.045
+          right.goal.y -= 0.1
+          right.goal.z += fig.hand.deep + 0.07
+        } else if (t > 6) showing = 'smile'
+      } else if (at.mode === 'gaze') {
+        go.look = Math.sin(now * 0.45) * 0.3
+        go.nod = -0.06
+        go.tilt = Math.sin(now * 0.8) * 0.03
+      } else if (at.mode === 'stroke') {
+        go.lean = t > 0.5 && t < long - 0.5 ? 0.3 : 0
+        go.nod = 0.15
+        right.want = go.lean ? 1 : 0
+        right.goal.set(0.06 + Math.sin(now * 3.2) * 0.07, 0.3, 0.44)
+        showing = 'smile'
+      } else if (at.mode === 'note') {
+        inUse = 'note'
+        right.want = 1
+        right.goal.set(0.36, 0.9 + Math.sin(now * 2.4) * 0.015, 0.2)
+        go.tilt = Math.sin(now * 1.2) * 0.03
+        showing = 'smile'
+      }
+      if (t > long) enter('idle', now)
+    } else if (at.mode === 'nap') {
+      go.squash = 1 + Math.sin(now * 1.25) * 0.016
+      showing = 'asleep'
+      go.nod = 0.24
+      go.look = 0.12
+      go.tilt = 0.07
+      snap = 3
     } else if (at.mode === 'sleep') {
       go.squash = 1 + Math.sin(now * 1.25) * 0.016
       showing = 'asleep'
@@ -356,10 +460,24 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
       snap = 5
     }
 
+    const cheering = now - at.cheer
+    if (cheering < CHEER && showing !== 'asleep' && at.place !== 'sleep') {
+      const jump = k ? 0 : Math.abs(Math.sin(cheering * 5))
+      go.y = jump * 0.12
+      go.squash = 0.97 + jump * 0.07
+      go.left = go.right = 2.5 + Math.sin(cheering * 15) * 0.22
+      go.leftX = go.rightX = go.bendL = go.bendR = 0
+      for (const hand of hands) hand.want = hand.tap = 0
+      inUse = null
+      showing = 'grin'
+      snap = 16
+    }
+    at.glance = ease(at.glance, glance, dt, 3)
+
     if (k) {
       for (const it of ['x', 'y', 'z', 'face']) at.off[it] *= Math.exp(-dt * 6)
       root.position.set(k.x + at.off.x, k.y + at.off.y, k.z + at.off.z)
-      at.heading = at.want = k.face + at.off.face
+      at.heading = at.want = k.face + at.off.face + (at.place === 'desk' ? at.glance : 0)
       go.tuck = k.tuck
       if (at.mode === 'settle') {
         go.squash *= k.squash
@@ -457,11 +575,15 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
       hand.to.y += hand.tap
       arm.reach(hand.to, gentle(hand.amount))
       hand.to.y -= hand.tap
+      arm.hand(palms[i])
     }
+    props.update(inUse, palms, { pour, tip: sup * 0.7 }, now, dt)
+    if (k && at.place === 'desk') at.chair = Math.min(CHAIR.x, k.x)
     fig.tuck(pose.tuck)
     lap.visible = pose.lap > 0.02
     lap.scale.setScalar(Math.max(0.01, pose.lap))
-    const doing = at.place ?? (at.mode === 'settle' ? 'idle' : at.mode)
+    const as = at.place ?? (at.mode === 'settle' ? 'idle' : at.mode)
+    const doing = MODES.includes(as) ? as : (DRESSED[as] ?? 'idle')
     for (const { when, object } of fig.items) object.visible = when.includes(doing)
     if (fig.held) {
       fig.held.visible = pose.hold > 0.02
@@ -499,6 +621,22 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
     },
     /** The middle of the head, for the speech bubble and for taps. */
     head: (out) => tip.localToWorld(out.set(0, 0.95 - HIPS, 0)),
+    /** Throws its arms up, whatever it is doing, unless it is asleep. */
+    cheer: (now) => (at.cheer = now),
+    /** Where the chair at the desk is, and how high it is for whoever lives here. */
+    get chair() {
+      return {
+        x: at.chair,
+        z: CHAIR.z,
+        turn: at.place === 'desk' && at.s > 1.1 ? at.heading : CHAIR.face,
+        high: fig.atDesk.y + 0.2,
+        behind: fig.atDesk.behind,
+      }
+    },
+    /** When it began what it is doing now. */
+    get since() {
+      return at.since
+    },
     /** How far into a place the character is, 0 to 1. */
     get seat() {
       return at.place ? at.s / PLACES[at.place].end : 0

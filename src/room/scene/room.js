@@ -2,10 +2,14 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { readCharacter } from './character.js'
 import jolly from './characters/jolly.json'
+import { OWN_HABITS, STINTS, partOfDay } from './habits.js'
 import { music } from './music.js'
+import { SEASON_NAMES, WEATHERS, seasonOf } from './outside.js'
 import { proofSheet } from './proof.js'
 import { makeResident } from './resident.js'
 import { makeStage } from './stage.js'
+
+export { DECOR } from './decor.js'
 
 // This folder knows nothing about the page it is on. The Muse Room site and BotDeck's Room widget both use it.
 
@@ -29,17 +33,20 @@ export const timeOfDay = (hours) =>
  * Draws a room into an element, which it fills. Nothing is drawn until `play` is first called, even
  * to pause it, so that nobody sees it before it has its character and settings.
  *
- * - `clock` gives the time as `{ hours, minutes }`
+ * - `clock` gives the time as `{ hours, minutes, month }`, with January as 1
  * - `bubble` is an element for what the character says, and `words` gives the text for `hello`,
- *   `work` or `sleep`
- * - `view` is where it is seen from, as `viewed` gave it. `viewed` is called when that changes
+ *   `work`, `sleep`, `busy`, `note` or `cheer`
+ * - `view` is where it is seen from and whether the curtains are closed, as `viewed` gave it.
+ *   `viewed` is called when that changes
+ * - `pressed` is called with `record`, `board` or `note` when someone touches one. The room sees to
+ *   the lamp, curtains, globe and cat itself
  * - `zoom` lets the wheel or two fingers zoom, for a room that has a page to itself
  * - `drawn` is called once it can be seen
  * - `lost` is called if the browser takes the drawing away. The room is then of no more use
  */
 export function makeRoom(
   holder,
-  { clock, bubble, words, drawn, lost, view, viewed, zoom = false },
+  { clock, bubble, words, drawn, lost, view, viewed, pressed, zoom = false },
 ) {
   const canvas = document.createElement('canvas')
   const renderer = new THREE.WebGLRenderer({
@@ -61,13 +68,33 @@ export function makeRoom(
   let choice = 'clock'
   let wants = 'routine'
   let time = timeOfDay(clock().hours)
-  let ambled = true
-  /** Works by day, potters about, and sleeps at night, unless asked for something. */
+  let part = partOfDay(clock().hours)
+  /** Whether its assistant is at work just now, and whether it has a note to hold up. */
+  let busy = false
+  let noted = false
+  let shownNote = false
+  let rested = false
+  let last = null
+  const pick = (choices) => choices[Math.floor(Math.random() * choices.length)]
+  /** Where it works: at the desk in office hours, and otherwise in the armchair with a laptop. */
+  const workplace = () => (part === 'office' ? 'desk' : 'work')
+  const habit = () => {
+    const others = OWN_HABITS.filter(
+      (name) => name !== last && (name !== 'stroke' || stage.cat.root.visible),
+    )
+    return (last = pick(others))
+  }
+  /** What to do next when left alone: work, small things about the room, and sleep at night. */
   const routine = () => {
-    if (wants !== 'routine') return wants
-    if (time === 'night') return 'sleep'
-    ambled = time !== 'day' || !ambled
-    return ambled ? 'walk' : 'work'
+    if (wants !== 'routine') return wants === 'work' ? workplace() : wants
+    if (busy) return 'desk'
+    shownNote = noted && !shownNote
+    if (shownNote) return 'note'
+    if (part === 'bed') return 'sleep'
+    rested = !rested
+    if (rested) return habit()
+    if (part === 'office') return 'desk'
+    return pick(['work', 'work', 'walk', 'nap', habit()])
   }
   const resident = makeResident(readCharacter(jolly).character, { routine })
   scene.add(resident.root)
@@ -99,6 +126,7 @@ export function makeRoom(
   let reach = 16
   const within = (value, least, most, usual) =>
     Number.isFinite(value) ? Math.min(most, Math.max(least, value)) : usual
+  let closed = view?.curtains === true
   let near = within(view?.near, NEAREST, FURTHEST, 1)
   gap.setFromSphericalCoords(
     reach,
@@ -143,6 +171,9 @@ export function makeRoom(
 
   // ---- What it shows ----
   let now = 0
+  /** Whether someone has turned the lamp on or off, until the light changes. Null if not. */
+  let lamp = null
+  let spin = 0
   let saidUntil = 0
   const tip = new THREE.Vector3()
   const hush = () => {
@@ -158,8 +189,31 @@ export function makeRoom(
   function draw(dt) {
     now += dt
     const t = now
-    stage.light(time, dt ? 1 - Math.exp(-dt * 2.6) : 1)
-    if (dt) resident.update(t, dt, music.beat(t))
+    if (dt) {
+      const { mode } = resident
+      const stint = STINTS[mode]
+      if (wants === 'routine' && !busy && stint && t - resident.since > stint)
+        resident.set(habit(), t)
+      resident.update(t, dt, music.beat(t))
+    }
+    const soon = dt ? 1 - Math.exp(-dt * 2.6) : 1
+    const atDesk = resident.place === 'desk'
+    stage.light(time, soon, {
+      lamp,
+      // It turns the lamp down for bed.
+      dim: resident.place === 'sleep' ? 1 - 0.8 * resident.seat : resident.mode === 'nap' ? 0.6 : 1,
+      power: atDesk || part === 'office' ? 1 : 0,
+    })
+    stage.curtains(closed, dt ? 1 - Math.exp(-dt * 3) : 1)
+    stage.seat.put(resident.chair)
+    // Its mug is on the table until it is picked up.
+    const sipping = resident.mode === 'sip' ? t - resident.since : 0
+    stage.cup.visible = !(sipping > 1.3 && sipping < 9.7)
+    spin *= Math.exp(-dt * 0.8)
+    stage.globe.rotation.y += spin * dt
+    if (resident.mode === 'stroke' && t - resident.since > 1) stage.cat.wake(t)
+    stage.cat.update(t, dt)
+    stage.confetti.update(t, dt)
     const { position } = resident.root
     footing.position.x = position.x
     footing.position.z = position.z
@@ -171,7 +225,7 @@ export function makeRoom(
       position.z + 1.05 - lying * 1.1,
     )
     stage.drawBlanket(resident.cover, t)
-    const asleep = resident.place === 'sleep' && resident.mode === 'sleep'
+    const asleep = resident.mode === 'sleep' || resident.mode === 'nap'
     stage.zeds.forEach((z, i) => {
       const p = (t * 0.28 + i / 3) % 1
       z.visible = asleep
@@ -185,7 +239,7 @@ export function makeRoom(
     const dancing = resident.mode === 'dance'
     if (dancing) stage.record.rotation.y -= dt * 3.2
     stage.armOf.rotation.y += ((dancing ? -0.62 : 0) - stage.armOf.rotation.y) * Math.min(1, dt * 5)
-    stage.snow(t, dt)
+    stage.outside.move(t, dt)
 
     moveCamera(dt ? 1 - Math.exp(-dt * 3.5) : 1)
     controls.update()
@@ -238,22 +292,37 @@ export function makeRoom(
   const touched = () => loud && sound()
   document.addEventListener('pointerup', touched, { once: true })
   function settle() {
-    if (wants !== 'routine') return wants
-    return time === 'night' ? 'sleep' : time === 'day' ? 'work' : playing ? 'walk' : 'idle'
+    if (wants !== 'routine') return wants === 'work' ? workplace() : wants
+    if (busy) return 'desk'
+    if (part === 'bed') return 'sleep'
+    return noted ? 'note' : workplace()
   }
   /** Follows a change of time or of what is wanted: by moving there, or at once in a still room. */
   function follow() {
     const mode = settle()
     if (playing) resident.set(mode, now)
-    else resident.jump(mode === 'walk' ? 'idle' : mode, now)
+    else resident.jump(mode, now)
     still()
   }
   function tick() {
     stage.tick()
-    const next = choice === 'clock' ? timeOfDay(clock().hours) : choice
-    if (next === time) return
-    time = next
-    if (wants === 'routine') follow()
+    const { hours } = clock()
+    const [light, now] = [choice === 'clock' ? timeOfDay(hours) : choice, partOfDay(hours, choice)]
+    if (light !== time) lamp = null
+    const moved = now !== part
+    time = light
+    part = now
+    lookOut()
+    if (moved && (wants === 'routine' || wants === 'work')) follow()
+  }
+  let sky = {}
+  /** What the window shows: the season, and the weather if it is known. */
+  function lookOut() {
+    const { month = new Date().getMonth() + 1 } = clock()
+    stage.outside.set({
+      season: SEASON_NAMES.includes(sky.season) ? sky.season : seasonOf(month, sky.south),
+      weather: WEATHERS.includes(sky.weather) ? sky.weather : null,
+    })
   }
   let minutes
 
@@ -268,7 +337,12 @@ export function makeRoom(
     controls.enableDamping = playing
   })
   const tell = () =>
-    viewed?.({ round: controls.getAzimuthalAngle(), up: controls.getPolarAngle(), near })
+    viewed?.({
+      round: controls.getAzimuthalAngle(),
+      up: controls.getPolarAngle(),
+      near,
+      curtains: closed,
+    })
   controls.addEventListener('end', () => {
     turning = false
     // It goes on turning for a moment after it is let go.
@@ -313,9 +387,8 @@ export function makeRoom(
   const ray = new THREE.Raycaster()
   const spot = new THREE.Vector2()
   let down = [0, 0]
-  canvas.addEventListener('pointerdown', (event) => (down = [event.clientX, event.clientY]))
-  canvas.addEventListener('pointerup', (event) => {
-    if (!playing || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6) return
+  /** What is under a point on the page: `character`, one of `stage.things`, or null. */
+  function under(event) {
     const box = canvas.getBoundingClientRect()
     spot.set(
       ((event.clientX - box.left) / box.width) * 2 - 1,
@@ -323,9 +396,44 @@ export function makeRoom(
     )
     ray.setFromCamera(spot, camera)
     resident.head(tip).lerp(resident.root.position, 0.35)
-    if (ray.ray.distanceToPoint(tip) > 0.5) return
-    if (resident.mode === 'work' || resident.mode === 'sleep') return say(resident.mode)
-    if (resident.mode !== 'dance') resident.set('wave', now)
+    if (ray.ray.distanceToPoint(tip) < 0.42) return 'character'
+    let [found, nearest] = [null, Infinity]
+    for (const { name, box: around } of stage.things) {
+      if (name === 'cat' && !stage.cat.root.visible) continue
+      if (!ray.ray.intersectBox(around, tip)) continue
+      const far = tip.distanceTo(ray.ray.origin)
+      if (far < nearest) [found, nearest] = [name, far]
+    }
+    return found
+  }
+  function touch(thing) {
+    if (thing === 'lamp') {
+      const lit = lamp ?? time !== 'day'
+      lamp = !lit
+    } else if (thing === 'curtains') {
+      closed = !closed
+      tell()
+    } else if (thing === 'globe') spin = 9
+    else if (thing === 'cat') stage.cat.wake(now)
+    else pressed?.(thing)
+    still()
+  }
+  canvas.addEventListener('pointerdown', (event) => (down = [event.clientX, event.clientY]))
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse' || event.buttons || !ready) return
+    canvas.style.cursor = under(event) ? 'pointer' : ''
+  })
+  canvas.addEventListener('pointerup', (event) => {
+    if (Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6 || !ready) return
+    const thing = under(event)
+    if (thing !== 'character') return thing && touch(thing)
+    if (!playing) return
+    const { mode, place } = resident
+    if (mode === 'note') return pressed?.('note')
+    if (mode === 'desk') return say(busy ? 'busy' : 'work')
+    if (mode === 'work') return say('work')
+    if (mode === 'sleep' || mode === 'nap') return say('sleep')
+    if (mode !== 'dance' && !place) resident.set('wave', now)
     say('hello')
   })
   canvas.addEventListener('webglcontextlost', () => {
@@ -340,6 +448,7 @@ export function makeRoom(
     still()
   })
   watch.observe(holder)
+  lookOut()
   resident.jump(settle(), now)
 
   const api = {
@@ -360,6 +469,46 @@ export function makeRoom(
       } else hush()
       sound()
       renderer.setAnimationLoop(on ? frame : null)
+    },
+    /**
+     * What is outside: a `season` in place of the one it is, `south` for the other half of the
+     * world, and the `weather` if it is known, as one of `WEATHERS`.
+     */
+    setOutside(next) {
+      sky = next ?? {}
+      lookOut()
+      still()
+    },
+    /** What the owner has chosen from `DECOR`. */
+    decorate(next) {
+      if (stage.decorate(next)) still()
+    },
+    /** Puts these on the noticeboard. Null is for one with nothing to read. */
+    pinUp(texts) {
+      stage.pinUp(texts)
+      still()
+    },
+    /** Whether its assistant is doing something, which it does at the desk. */
+    setBusy(on) {
+      if (on === busy) return
+      busy = on
+      if (wants !== 'routine') return
+      follow()
+      if (on && playing) say('busy')
+    },
+    /** Whether there is a note to hold up. It does not get out of bed for that. */
+    setNote(on) {
+      if (on === noted) return
+      noted = on
+      if (wants !== 'routine' || busy) return
+      if (on ? part !== 'bed' : resident.mode === 'note') follow()
+    },
+    /** Something good has happened. */
+    cheer() {
+      if (!playing) return
+      stage.confetti.burst(resident.head(tip))
+      resident.cheer(now)
+      if (resident.mode !== 'sleep') say('cheer')
     },
     /** `clock`, or always `day`, `evening` or `night`. */
     setTime(next) {
@@ -424,7 +573,7 @@ export function makeRoom(
       canvas.remove()
     },
     /** For checking it. */
-    inside: { stage, resident, renderer, camera, controls, draw },
+    inside: { stage, resident, renderer, camera, controls, draw, under, now: () => now },
   }
   return api
 }

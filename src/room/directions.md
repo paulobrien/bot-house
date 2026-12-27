@@ -50,7 +50,7 @@ Do them in this order. Do not skip step 2 or step 8.
 }
 ```
 
-`laptop` is optional. It is the laptop that the character works on.
+`laptop` is optional. It is the laptop that the character works on in the armchair. At the desk it uses the computer there.
 
 ### joints
 
@@ -96,7 +96,7 @@ Every part has these:
 | `mirror`   | `true` makes a second copy on the other side. Use it for arms, legs, ears, sleeves, shoes. Describe the **right** one, with x above 0                                                     |
 | `snap`     | The name of a part to lay it on. Then z in `at` is how far it stands off that surface, usually 0.002 to 0.01, and it leans to match. **Use this for every button, badge, pocket and zip** |
 | `marks`    | Areas in another colour: white cheeks, a pale tummy, a tail tip, socks, a blaze. See below                                                                                                |
-| `when`     | When it is worn: any of `idle`, `walk`, `wave`, `dance`, `work`, `sleep`. Leave it out for always                                                                                         |
+| `when`     | When it is worn: any of `idle`, `walk`, `wave`, `dance`, `work`, `sleep`. `idle` is any other time that it stands, and `work` any that it sits. Leave it out for always                   |
 
 **Marks.** `"marks": [{ "colour": "#fbf3e6", "at": [0.12, 0.88, 0.2], "size": [0.16, 0.12, 0.2] }]`. Imagine an egg with its middle at `at` and half its width, height and depth in `size`. Wherever the part's surface is inside the egg, it takes that colour. Later marks go on top of earlier ones, so a stripe of the first colour can go back over a pale area. Up to 8. `at` is measured from the floor and the middle of the body, like everything else, with the arms hanging down and after any `turn`. The colour then moves with the part. The head is one part, so white cheeks need two marks, one on each side. This is the way to make a face or an animal in two colours, with fur all over. **It is also the way to make one stripe or band on clothes:** `"marks": [{ "colour": "#f6eee4", "at": [0, 0.57, 0], "size": [1.5, 0.04, 1.5] }]` on a jumper or a sleeve gives a band round it at that height. Use `face.skin` only where there is no fur.
 

@@ -89,9 +89,10 @@ export const wood = (hue = 27, light = 42) =>
     strands(c, 0, 0, w, h, '255,214,160', 40)
   })
 
+/** `colour` gives the colour to use, each time it is drawn. */
 export const plaster = (colour) =>
   paint(1024, 1024, (c, w, h) => {
-    c.fillStyle = colour
+    c.fillStyle = colour()
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < 260; i++) {
       const [x, y, r] = [random() * w, random() * h, 40 + random() * 120]
@@ -124,31 +125,15 @@ export const weave = (colour, repeat) =>
     { repeat },
   )
 
-export const rug = () =>
+/** `draw` gives the pattern, which this makes look woven. */
+export const rug = (draw) =>
   paint(1024, 1024, (c, w) => {
     const m = w / 2
-    const rings = [
-      ['#e9dcc3', 512],
-      ['#c96f4a', 470],
-      ['#e9dcc3', 440],
-      ['#e3b65f', 330],
-      ['#e9dcc3', 306],
-      ['#5f7f73', 170],
-      ['#e9dcc3', 146],
-    ]
-    for (const [colour, r] of rings) {
-      c.fillStyle = colour
-      c.beginPath()
-      c.arc(m, m, r, 0, 7)
-      c.fill()
-    }
-    c.fillStyle = '#c96f4a'
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2
-      c.beginPath()
-      c.arc(m + Math.cos(a) * 385, m + Math.sin(a) * 385, 15, 0, 7)
-      c.fill()
-    }
+    c.fillStyle = '#e9dcc3'
+    c.fillRect(0, 0, w, w)
+    c.save()
+    draw(c, w)
+    c.restore()
     for (let i = 0; i < 26000; i++) {
       const a = random() * 7
       const r = Math.sqrt(random()) * 512
@@ -213,6 +198,29 @@ export const dashboard = (clock) =>
         )
   })
 
+/** A few words on a card, as large as they can be. What does not fit is left out. */
+export function written(c, text, w, h) {
+  const [edge, top] = [20, 48]
+  c.fillStyle = '#33302b'
+  c.textBaseline = 'top'
+  for (const size of [44, 36, 30]) {
+    c.font = `600 ${size}px system-ui, sans-serif`
+    const lines = ['']
+    // Some languages have no spaces, and some words are longer than a card.
+    for (const word of text.split(/\s+/).flatMap((each) => each.match(/.{1,14}/gu) ?? [])) {
+      const longer = lines.at(-1) ? `${lines.at(-1)} ${word}` : word
+      if (lines.at(-1) && c.measureText(longer).width > w - edge * 2) lines.push(word)
+      else lines[lines.length - 1] = longer
+    }
+    const room = Math.floor((h - top - edge) / (size * 1.15))
+    if (lines.length > room && size > 30) continue
+    if (lines.length > room) lines[room - 1] += '…'
+    for (const [i, line] of lines.slice(0, room).entries())
+      c.fillText(line, edge, top + i * size * 1.15, w - edge * 2)
+    return
+  }
+}
+
 /** `clock` gives the time as `{ hours, minutes }`. */
 export const clock = (clock) =>
   paint(512, 512, (c, w) => {
@@ -236,15 +244,16 @@ export const clock = (clock) =>
     hand(past, 0, 164, 12, '#c4603c')
   })
 
-/** What is outside the window. The sky changes and the hills stay. */
-export const view = (top, bottom, hills, extra) =>
+/** What is outside the window. `look` gives its colours and trees, each time it is drawn. */
+export const view = (look, extra) =>
   paint(512, 512, (c, w, h) => {
+    const { sky, hills, trees } = look()
     const g = c.createLinearGradient(0, 0, 0, h * 0.75)
-    g.addColorStop(0, top)
-    g.addColorStop(1, bottom)
+    g.addColorStop(0, sky[0])
+    g.addColorStop(1, sky[1])
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
-    extra?.(c, w, h)
+    extra(c, w, h)
     hills.forEach((colour, i) => {
       c.fillStyle = colour
       c.beginPath()
@@ -255,7 +264,6 @@ export const view = (top, bottom, hills, extra) =>
       c.fill()
     })
     const pine = (x, y, s) => {
-      c.fillStyle = hills[3]
       for (let k = 0; k < 3; k++) {
         c.beginPath()
         c.moveTo(x, y - s * (1.5 - k * 0.35))
@@ -264,15 +272,34 @@ export const view = (top, bottom, hills, extra) =>
         c.fill()
       }
     }
+    const round = (x, y, s) => {
+      c.fillStyle = '#5b4636'
+      c.fillRect(x - s * 0.06, y - s * 0.8, s * 0.12, s * 0.8)
+      c.fillStyle = hills[3]
+      for (const [dx, dy, r] of [
+        [0, 1.05, 0.42],
+        [-0.27, 0.82, 0.32],
+        [0.27, 0.84, 0.32],
+      ]) {
+        c.beginPath()
+        c.arc(x + dx * s, y - dy * s, r * s, 0, 7)
+        c.fill()
+      }
+    }
     for (const [x, y, s] of [
+      [168, 392, 58],
+      [296, 402, 48],
+      [382, 396, 64],
       [60, 430, 60],
       [120, 455, 80],
       [210, 440, 52],
       [330, 460, 74],
       [395, 440, 58],
       [462, 462, 86],
-    ])
-      pine(x, y, s)
+    ]) {
+      c.fillStyle = hills[3]
+      ;(trees === 'pine' ? pine : round)(x, y, s)
+    }
   })
 
 export const soft = () =>

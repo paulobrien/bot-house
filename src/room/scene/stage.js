@@ -3,7 +3,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BED, EDGE, blanketAt } from './bed.js'
+import { DECOR, POSTERS, RUGS, WALLS } from './decor.js'
+import { makeOutside } from './outside.js'
 import * as P from './paint.js'
+import { CAT, makeCat } from './pet.js'
+import { makeChair, makeConfetti } from './props.js'
 import { sheet } from './shapes.js'
 
 const W = 6 // the floor, each way
@@ -91,7 +95,9 @@ export function makeStage(renderer, clock) {
     cast: false,
     turn: [-Math.PI / 2, 0, 0],
   })
-  const wallPaint = P.plaster('#a9bfae')
+  /** What the owner has chosen, by the same names as in `DECOR`. */
+  const chosen = Object.fromEntries(Object.entries(DECOR).map(([name, [first]]) => [name, first]))
+  const wallPaint = P.plaster(() => WALLS[chosen.walls])
   wallPaint.wrapS = wallPaint.wrapT = THREE.RepeatWrapping
   const wallMat = mat({ map: wallPaint, roughness: 0.95 })
   add(block(0.18, H, W + 0.18, 0.015), wallMat, [-W / 2 - 0.09, H / 2, -0.09])
@@ -130,82 +136,10 @@ export function makeStage(renderer, clock) {
   frame(0.05, hole.h, hole.x, hole.y)
   frame(hole.w, 0.045, hole.x, hole.y + 0.2)
   frame(hole.w + 0.22, 0.06, hole.x, hole.y - hole.h / 2 - 0.02, -W / 2 + 0.06, 0.26)
-  const hills = {
-    day: P.view('#8fc3e8', '#f3f0e2', ['#dfe9ee', '#c6d9df', '#eef4f5', '#5d7f74'], null),
-    evening: P.view(
-      '#7d6b9c',
-      '#ffb071',
-      ['#b98a9c', '#94708e', '#c8a3ad', '#4d4660'],
-      (c, w, h) => {
-        const g = c.createRadialGradient(w * 0.62, h * 0.42, 0, w * 0.62, h * 0.42, 190)
-        g.addColorStop(0, 'rgba(255,240,190,1)')
-        g.addColorStop(0.18, 'rgba(255,205,130,.8)')
-        g.addColorStop(1, 'rgba(255,170,100,0)')
-        c.fillStyle = g
-        c.fillRect(0, 0, w, h)
-      },
-    ),
-    night: P.view('#0b1533', '#2b3d68', ['#24365c', '#1c2c4e', '#3a4d74', '#101c36'], (c, w, h) => {
-      for (let i = 0; i < 90; i++) {
-        c.fillStyle = `rgba(255,250,230,${0.3 + P.random() * 0.7})`
-        c.fillRect(P.random() * w, P.random() * h * 0.5, 2, 2)
-      }
-      c.fillStyle = '#fdf3d3'
-      c.beginPath()
-      c.arc(w * 0.47, h * 0.36, 25, 0, 7)
-      c.fill()
-    }),
-  }
-  // What is outside is drawn only where the window is, or it would show beside the wall.
-  const opening = new THREE.Mesh(
-    new THREE.PlaneGeometry(hole.w, hole.h),
-    new THREE.MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: false,
-      stencilWrite: true,
-      stencilRef: 1,
-      stencilZPass: THREE.ReplaceStencilOp,
-    }),
-  )
-  opening.position.set(hole.x, hole.y, -W / 2)
-  scene.add(opening)
-  const inWindow = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc }
-  const outside = {}
-  Object.entries(hills).forEach(([name, map], i) => {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(3, 2.9),
-      new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, ...inWindow }),
-    )
-    m.position.set(hole.x - 0.25, 1.36, -W / 2 - 0.62 + i * 0.01)
-    scene.add(m)
-    outside[name] = m
-  })
-  const flakes = new Float32Array(240)
-  for (let i = 0; i < 80; i++)
-    flakes.set(
-      [
-        hole.x - 1.1 + Math.random() * 2.2,
-        0.7 + Math.random() * 1.9,
-        -W / 2 - 0.25 - Math.random() * 0.25,
-      ],
-      i * 3,
-    )
-  const snowShape = new THREE.BufferGeometry()
-  snowShape.setAttribute('position', new THREE.BufferAttribute(flakes, 3))
-  const snow = new THREE.Points(
-    snowShape,
-    new THREE.PointsMaterial({
-      color: '#fff',
-      size: 0.032,
-      transparent: true,
-      opacity: 0.9,
-      ...inWindow,
-    }),
-  )
-  snow.frustumCulled = false
-  scene.add(snow)
+  const outside = makeOutside(scene, hole, -W / 2)
 
   // Curtains
+  const drapes = []
   add(rod(0.018, 2.75), brass, [hole.x, 2.66, -W / 2 + 0.13], scene, {
     turn: [0, 0, Math.PI / 2],
   })
@@ -220,11 +154,22 @@ export function makeStage(renderer, clock) {
       at.setX(i, x * (1 + down * 0.12))
     }
     cloth.computeVertexNormals()
-    add(cloth, mat({ map: P.weave('#e8d6b4', [5, 14]), side: THREE.DoubleSide, roughness: 1 }), [
-      hole.x + side * 1.13,
-      1.72,
-      -W / 2 + 0.13,
-    ])
+    const drape = add(
+      cloth,
+      mat({ map: P.weave('#e8d6b4', [5, 14]), side: THREE.DoubleSide, roughness: 1 }),
+      [hole.x + side * 1.13, 1.72, -W / 2 + 0.13],
+    )
+    drapes.push({ drape, side })
+  }
+  let drawn = 0
+  /** Moves the curtains: to 1 when they are closed. */
+  function curtains(closed, amount) {
+    drawn += ((closed ? 1 : 0) - drawn) * amount
+    for (const { drape, side } of drapes) {
+      // The outer edge stays where it is.
+      drape.scale.x = 1 + drawn * 1.85
+      drape.position.x = hole.x + side * (1.38 - 0.25 * drape.scale.x)
+    }
   }
 
   // ---- Under the window: a long low cabinet with a record player ----
@@ -362,13 +307,13 @@ export function makeStage(renderer, clock) {
   )
   add(rod(0.02, 0.2), dark, [-0.18, 0.74, -0.05], desk)
   add(rod(0.12, 0.014), dark, [-0.17, 0.65, -0.05], desk)
-  add(block(0.15, 0.02, 0.42, 0.01), cream, [0.14, 0.653, -0.08], desk)
+  add(block(0.15, 0.02, 0.42, 0.01), cream, [0.305, 0.653, -0.08], desk)
   for (let r = 0; r < 3; r++)
     for (let k = 0; k < 10; k++)
       add(
         block(0.032, 0.012, 0.032, 0.005),
         k === 9 && r === 1 ? mat({ color: '#c96f4a' }) : mat({ color: '#fffaf0' }),
-        [0.1 + r * 0.04, 0.667, -0.25 + k * 0.038],
+        [0.265 + r * 0.04, 0.667, -0.25 + k * 0.038],
         desk,
         { cast: false },
       )
@@ -397,6 +342,7 @@ export function makeStage(renderer, clock) {
       g,
     )
     add(rod(0.045, 0.004), mat({ color: '#5b3521', roughness: 0.3 }), [0, 0.085, 0], g)
+    return g
   }
   mug(desk, [0.12, 0.645, 0.32], '#5f7f73')
   // An open notebook and pencil
@@ -435,42 +381,51 @@ export function makeStage(renderer, clock) {
     [0.014, 0, 0],
     board,
   )
+  // From the top left, as somebody in the room reads them
   const cards = [
-    ['#fff6dc', -0.5, 0.17],
-    ['#f3b9a0', -0.17, 0.2],
-    ['#bcd6c8', 0.17, 0.15],
     ['#f4d58a', 0.5, 0.19],
-    ['#cfdcec', -0.47, -0.18],
-    ['#fff6dc', -0.12, -0.16],
-    ['#f4d58a', 0.22, -0.2],
+    ['#bcd6c8', 0.17, 0.15],
+    ['#f3b9a0', -0.17, 0.2],
+    ['#fff6dc', -0.5, 0.17],
     ['#bcd6c8', 0.53, -0.17],
-  ]
-  cards.forEach(([colour, z, y], i) => {
+    ['#f4d58a', 0.22, -0.2],
+    ['#fff6dc', -0.12, -0.16],
+    ['#cfdcec', -0.47, -0.18],
+  ].map(([colour, z, y], i) => {
+    const card = { text: null }
     const tilt = ((i * 37) % 13) / 100 - 0.06
-    add(
-      block(0.008, 0.27, 0.26, 0.003),
-      mat({
-        map: P.paint(128, 128, (c, w, h) => {
-          c.fillStyle = colour
-          c.fillRect(0, 0, w, h)
-          c.fillStyle = 'rgba(50,50,45,.55)'
-          for (let k = 0; k < 3; k++) c.fillRect(42, 40 + k * 24, 34 + ((i * 13 + k * 23) % 40), 6)
-          c.strokeStyle = 'rgba(50,50,45,.7)'
-          c.lineWidth = 3
-          for (let k = 0; k < 3; k++) c.strokeRect(18, 36 + k * 24, 13, 13)
-        }),
-      }),
-      [0.036, y, z],
-      board,
-      { turn: [tilt, 0, 0] },
-    )
-    add(
+    const map = P.paint(256, 256, (c, w, h) => {
+      c.fillStyle = colour
+      c.fillRect(0, 0, w, h)
+      if (card.text !== null) return P.written(c, card.text, w, h)
+      c.fillStyle = 'rgba(50,50,45,.55)'
+      for (let k = 0; k < 3; k++) c.fillRect(84, 80 + k * 48, 68 + ((i * 13 + k * 23) % 40) * 2, 12)
+      c.strokeStyle = 'rgba(50,50,45,.7)'
+      c.lineWidth = 6
+      for (let k = 0; k < 3; k++) c.strokeRect(36, 72 + k * 48, 26, 26)
+    })
+    card.redraw = map.redraw
+    card.paper = add(block(0.008, 0.27, 0.26, 0.003), mat({ map }), [0.036, y, z], board, {
+      turn: [tilt, 0, 0],
+    })
+    card.pin = add(
       new THREE.SphereGeometry(0.014, 14, 10),
       mat({ color: ['#c4603c', '#5f7f73', '#e3b65f'][i % 3], roughness: 0.35 }),
       [0.046, y + 0.11, z],
       board,
     )
+    return card
   })
+  /** Puts words on the cards, and takes the rest down. Null is for a board that is only a picture. */
+  function pinUp(texts) {
+    for (const [i, card] of cards.entries()) {
+      const text = texts ? (texts[i] ?? '') : null
+      card.paper.visible = card.pin.visible = text !== ''
+      if (text === card.text || text === '') continue
+      card.text = text
+      card.redraw()
+    }
+  }
 
   // ---- The bookcase, in the corner ----
   const shelves = group(-2.76, 0, -1.75)
@@ -525,9 +480,28 @@ export function makeStage(renderer, clock) {
   }
   plant(shelves, [0.03, 0.06 + 0.515 + 0.018, 0.42], { size: 0.38, leaves: 12, pot: '#c96f4a' })
   // A globe
-  add(
+  const globe = add(
     new THREE.SphereGeometry(0.12, 32, 24),
-    mat({ color: '#8fb5a7', roughness: 0.4 }),
+    mat({
+      roughness: 0.4,
+      map: P.paint(256, 128, (c, w, h) => {
+        c.fillStyle = '#8fb5a7'
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = '#e3c98a'
+        for (const [x, y, a, b] of [
+          [50, 44, 26, 15],
+          [70, 84, 13, 22],
+          [138, 40, 24, 13],
+          [146, 74, 16, 21],
+          [200, 46, 32, 17],
+          [222, 90, 14, 9],
+        ]) {
+          c.beginPath()
+          c.ellipse(x, y, a, b, 0.3, 0, 7)
+          c.fill()
+        }
+      }),
+    }),
     [0.03, 1.605 + 0.21, 0.28],
     shelves,
   )
@@ -572,7 +546,7 @@ export function makeStage(renderer, clock) {
   add(rod(0.26, 0.03), walnut, [0, 0.48, 0], side)
   add(rod(0.022, 0.46), walnut, [0, 0.24, 0], side)
   add(rod(0.17, 0.025), walnut, [0, 0.013, 0], side)
-  mug(side, [0.06, 0.495, 0.08], '#f3ead9')
+  const cup = mug(side, [0.06, 0.495, 0.08], '#f3ead9')
   add(block(0.2, 0.03, 0.15, 0.008), mat({ color: '#5f7f73' }), [-0.08, 0.512, -0.05], side, {
     turn: [0, 0.4, 0],
   })
@@ -584,40 +558,20 @@ export function makeStage(renderer, clock) {
     cast: false,
   })
   add(block(0.6, 0.76, 0.04, 0.01), oak, [-1.85, 1.95, -W / 2 + 0.02])
+  const poster = P.paint(384, 512, (c, w, h) => POSTERS[chosen.poster](c, w, h))
   add(
     new THREE.PlaneGeometry(0.52, 0.68),
-    mat({
-      map: P.paint(384, 512, (c, w, h) => {
-        c.fillStyle = '#f7eedb'
-        c.fillRect(0, 0, w, h)
-        c.fillStyle = '#e08a4f'
-        c.beginPath()
-        c.arc(w * 0.62, h * 0.36, 66, 0, 7)
-        c.fill()
-        for (const [colour, y, bend] of [
-          ['#8fb5a7', 0.56, 40],
-          ['#5f7f73', 0.7, -34],
-          ['#33524a', 0.83, 26],
-        ]) {
-          c.fillStyle = colour
-          c.beginPath()
-          c.moveTo(0, h * y)
-          c.bezierCurveTo(w * 0.3, h * y - bend * 2, w * 0.7, h * y + bend, w, h * y - bend)
-          c.lineTo(w, h)
-          c.lineTo(0, h)
-          c.fill()
-        }
-      }),
-    }),
+    mat({ map: poster }),
     [-1.85, 1.95, -W / 2 + 0.043],
     scene,
     { cast: false },
   )
 
-  // Rug, big plant, basket and floor cushion
+  // Rug and big plant
+  const rugArt = P.rug((c, w) => RUGS[chosen.rug](c, w))
   add(
     new THREE.CylinderGeometry(1.42, 1.42, 0.022, 128),
-    [mat({ color: '#e0d0b2' }), mat({ map: P.rug(), roughness: 1 }), cream],
+    [mat({ color: '#e0d0b2' }), mat({ map: rugArt, roughness: 1 }), cream],
     [0.6, 0.012, 0.95],
     scene,
     { cast: false },
@@ -721,9 +675,18 @@ export function makeStage(renderer, clock) {
     })
   }
 
+  // What moves about, or comes and goes
+  const seat = makeChair()
+  const cat = makeCat()
+  const confetti = makeConfetti()
+  scene.add(seat.object, cat.root, confetti.object)
+
   // Draws everything that never moves in as few pieces as possible.
   scene.updateMatrixWorld(true)
-  const moves = new Set([record, screen, blanket, ...armOf.children])
+  const moves = new Set([record, screen, blanket, globe])
+  for (const { drape } of drapes) moves.add(drape)
+  for (const { paper, pin } of cards) moves.add(paper).add(pin)
+  for (const group of [armOf, cup, seat.object, cat.root]) group.traverse((m) => moves.add(m))
   const piles = new Map()
   scene.traverse((m) => {
     if (!m.isMesh || moves.has(m) || Array.isArray(m.material) || m.material.transparent) return
@@ -852,12 +815,22 @@ export function makeStage(renderer, clock) {
       exposure: 1.12,
     },
   }
-  const now = { ...structuredClone(TIMES.day) }
+  const now = { ...structuredClone(TIMES.day), power: 1 }
   for (const k of ['sun', 'key', 'sky']) now[k] = new THREE.Color(TIMES.day[k])
   const tint = new THREE.Color()
   /** Moves the light towards a time of day: all the way for 1. */
-  function light(time, amount) {
-    const to = TIMES[time]
+  function light(time, amount, { lamp = null, dim = 1, power = 1 } = {}) {
+    const to = { ...TIMES[time] }
+    if (lamp === false) to.glow = to.lamp = 0
+    if (lamp) {
+      to.glow = Math.max(to.glow, 7)
+      to.lamp = Math.max(to.lamp, 1.1)
+    }
+    to.glow *= dim
+    to.lamp *= dim
+    to.screen *= power
+    to.power = power
+    to.sunI *= outside.sun
     for (const k of ['sun', 'key', 'sky']) now[k].lerp(tint.set(to[k]), amount)
     for (const k of [
       'sunI',
@@ -871,6 +844,7 @@ export function makeStage(renderer, clock) {
       'screen',
       'fill',
       'exposure',
+      'power',
     ])
       now[k] += (to[k] - now[k]) * amount
     now.at = now.at.map((v, i) => v + (to.at[i] - v) * amount)
@@ -890,10 +864,8 @@ export function makeStage(renderer, clock) {
     bulbMat.emissiveIntensity = now.bulbs
     shadeMat.emissiveIntensity = now.lamp
     renderer.toneMappingExposure = now.exposure
-    for (const [name, m] of Object.entries(outside))
-      m.material.opacity += ((name === time ? 1 : 0) - m.material.opacity) * amount
-    for (const m of Object.values(outside)) m.visible = m.material.opacity > 0.01
-    screen.material.color.setScalar(0.72 + now.screen * 0.2)
+    outside.show(time, amount)
+    screen.material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
   }
 
   return {
@@ -910,13 +882,36 @@ export function makeStage(renderer, clock) {
       dial.redraw()
       screenArt.redraw()
     },
-    snow(t, dt) {
-      for (let i = 0; i < flakes.length; i += 3) {
-        flakes[i] += Math.sin(t * 0.8 + i) * dt * 0.05
-        flakes[i + 1] -= dt * (0.16 + (i % 7) * 0.02)
-        if (flakes[i + 1] < 0.6) flakes[i + 1] = 2.6
-      }
-      snowShape.attributes.position.needsUpdate = true
+    outside,
+    curtains,
+    pinUp,
+    seat,
+    cup,
+    globe,
+    cat,
+    confetti,
+    /** Changes what the owner has chosen. Says whether anything is different. */
+    decorate(next) {
+      const wanted = Object.keys(DECOR).filter(
+        (name) => DECOR[name].includes(next[name]) && next[name] !== chosen[name],
+      )
+      for (const name of wanted) chosen[name] = next[name]
+      const arts = { walls: wallPaint, rug: rugArt, poster }
+      for (const name of wanted) arts[name]?.redraw()
+      cat.root.visible = chosen.pet === 'cat'
+      return wanted.length > 0
     },
+    /** What can be touched, and the space it takes up. */
+    things: [
+      ['lamp', [2.38, 1.45, -2.92], [2.98, 2.0, -2.32]],
+      ['record', [-0.53, 0.6, -2.88], [0.03, 0.86, -2.4]],
+      ['curtains', [-1.2, 0.95, -3.1], [1.7, 2.66, -2.82]],
+      ['globe', [-2.9, 1.62, -1.65], [-2.54, 1.99, -1.29]],
+      ['board', [-3, 1.55, -0.2], [-2.9, 2.41, 1.3]],
+      ['cat', [CAT.x - 0.27, 0, CAT.z - 0.27], [CAT.x + 0.27, 0.3, CAT.z + 0.27]],
+    ].map(([name, from, to]) => ({
+      name,
+      box: new THREE.Box3(new THREE.Vector3(...from), new THREE.Vector3(...to)),
+    })),
   }
 }

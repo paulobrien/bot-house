@@ -1,6 +1,6 @@
 import prompt from './prompt.md?raw'
 import { LIMITS, readCharacter, toFile } from './room/scene/character.js'
-import { DEFAULT_CHARACTER, makeRoom, timeOfDay } from './room/scene/room.js'
+import { DECOR, DEFAULT_CHARACTER, makeRoom, timeOfDay } from './room/scene/room.js'
 import { writeCharacter } from './room/scene/write.js'
 
 const $ = (id) => document.getElementById(id)
@@ -16,6 +16,11 @@ const kept = {
   close: false,
   paused: still.matches,
   view: null,
+  walls: 'sage',
+  rug: 'rings',
+  poster: 'sunset',
+  pet: 'cat',
+  season: 'now',
 }
 try {
   Object.assign(kept, JSON.parse(localStorage.getItem(KEY)))
@@ -42,10 +47,13 @@ const SAYINGS = {
   hello: ['Hello!', 'Lovely to see you', 'Ooh, that tickles', 'Shall we dance?'],
   work: ['Nearly finished this bit'],
   sleep: ['Five more minutes…'],
+  busy: ['Nearly finished this bit'],
+  note: ['This is for you'],
+  cheer: ['Hooray!'],
 }
 const clock = () => {
   const now = new Date()
-  return { hours: now.getHours(), minutes: now.getMinutes() }
+  return { hours: now.getHours(), minutes: now.getMinutes(), month: now.getMonth() + 1 }
 }
 let said = 0
 let room
@@ -57,6 +65,12 @@ try {
     view: kept.view,
     viewed: (view) => keep({ view }),
     zoom: true,
+    pressed: (thing) => {
+      if (thing !== 'record') return
+      // The record player starts the music and a dance, and stops both.
+      const on = !(kept.sound && kept.doing === 'dance')
+      keep({ sound: on, doing: on ? 'dance' : 'routine', ...(on && { paused: false }) })
+    },
     drawn: () => ($('loading').hidden = true),
     lost: () => message('The room stopped being drawn. Load the page again to bring it back.'),
   })
@@ -86,6 +100,11 @@ function show() {
   $('name').textContent = name
   $('view').setAttribute('aria-label', `A small room where ${name} lives`)
   $('reset').hidden = !kept.character
+  for (const select of document.querySelectorAll('[data-choice]')) {
+    select.value = kept[select.dataset.choice]
+  }
+  room.decorate(kept)
+  room.setOutside({ season: kept.season })
   room.setTime(kept.time)
   room.ask(kept.doing)
   room.sound(kept.sound)
@@ -173,6 +192,8 @@ const withDirections = (text) => prompt.replace('{directions}', () => text).trim
 
 // ---- The buttons ----
 if (room) {
+  // For trying things from the console while developing.
+  if (import.meta.env.DEV) window.room = room
   $('tools').hidden = false
   // The room is fitted into what the buttons leave free.
   new ResizeObserver(() => {
@@ -188,9 +209,18 @@ if (room) {
     button.onclick = () => keep({ doing: button.dataset.doing, paused: false })
   }
   $('character').onclick = () => $('panel').showModal()
-  $('shut').onclick = () => $('panel').close()
-  $('panel').onclick = (event) => {
-    if (event.target === $('panel')) $('panel').close()
+  $('room').onclick = () => $('room-panel').showModal()
+  for (const [panel, shut] of [
+    [$('panel'), $('shut')],
+    [$('room-panel'), $('room-shut')],
+  ]) {
+    shut.onclick = () => panel.close()
+    panel.onclick = (event) => {
+      if (event.target === panel) panel.close()
+    }
+  }
+  for (const select of document.querySelectorAll('[data-choice]')) {
+    select.onchange = () => keep({ [select.dataset.choice]: select.value })
   }
   $('open').onclick = () => $('file').click()
   $('file').onchange = async () => {
@@ -246,6 +276,10 @@ if (room) {
     result('Jolly is back.')
   }
 
+  // Something kept by an older or newer page may no longer be a choice.
+  for (const [name, choices] of Object.entries(DECOR)) {
+    if (!choices.includes(kept[name])) kept[name] = choices[0]
+  }
   if (kept.character && room.wear(kept.character).length) kept.character = null
   show()
   setInterval(light, 15_000)
