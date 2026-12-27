@@ -6,7 +6,7 @@ A small 3D room in your browser, with a character living in it who works, wander
 
 **Unofficial.** This project is not made, endorsed or supported by Meta. It was first made for the Muse assistant, but any assistant that can write a file should be able to make a character.
 
-![A small 3D room seen from above, with a desk, bookcase, bed and plant. A round, woolly character called Jolly sits in an armchair with a laptop. Buttons along the bottom change what it does, the light and the music.](docs/images/muse-room.png)
+![A small 3D room seen from above, with a desk, bookcase, bed and plant. A round, woolly character called Jolly sits at the desk and looks round with a smile. A grey cat sleeps on the rug. Buttons along the bottom change what it does, the light and the music.](docs/images/muse-room.png)
 
 ## What it does
 
