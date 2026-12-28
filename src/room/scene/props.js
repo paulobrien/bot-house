@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PLANT } from './habits.js'
 import { paint } from './paint.js'
 import { bunch, spot, tube, turned } from './shapes.js'
 
@@ -130,6 +131,8 @@ export function makeProps() {
   const amounts = Object.fromEntries(Object.keys(all).map((name) => [name, 0]))
   const object = bunch(...Object.values(all))
   const middle = new THREE.Vector3()
+  const spout = new THREE.Vector3()
+  const soil = new THREE.Vector3()
   return {
     object,
     /** `inUse` is the name of one or null, `pour` is how far the can is tipped, and `hands` are points. */
@@ -148,10 +151,25 @@ export function makeProps() {
       all.sip.position.y += 0.02
       all.sip.rotation.x = -tip
       water.can.rotation.x = pour * 0.75
+      const pouring = pour > 0.6 && amounts.water > 0.9
+      for (const drop of water.drops) drop.visible = pouring
+      if (!pouring) return
+      // From the spout to the soil, wherever this character's hand is.
+      water.can.updateWorldMatrix(true, false)
+      water.can.localToWorld(spout.set(0, -0.01, 0.2))
+      const far = Math.hypot(spout.x - PLANT.x, spout.z - PLANT.z)
+      const near = Math.min(1, (PLANT.reach * 0.5) / far)
+      soil.set(
+        PLANT.x + (spout.x - PLANT.x) * near,
+        PLANT.soil,
+        PLANT.z + (spout.z - PLANT.z) * near,
+      )
       for (const [i, drop] of water.drops.entries()) {
         const p = (now * 1.6 + i / water.drops.length) % 1
-        drop.visible = pour > 0.6
-        drop.position.set(Math.sin(i * 5) * 0.015, -0.13 - p * p * 0.3, 0.17 + p * 0.07)
+        drop.position.lerpVectors(spout, soil, p)
+        drop.position.y = spout.y + (soil.y - spout.y) * p * p
+        drop.position.x += Math.sin(i * 5) * 0.015
+        drop.parent.worldToLocal(drop.position)
       }
     },
   }

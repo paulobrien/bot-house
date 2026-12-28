@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DECOR, POSTERS, RUGS, WALLS } from '../src/room/scene/decor.js'
-import { HABITS, partOfDay } from '../src/room/scene/habits.js'
+import { HABITS, PLANT, partOfDay } from '../src/room/scene/habits.js'
 import { PLACES } from '../src/room/scene/places.js'
 import { isClear, OBSTACLES, route } from '../src/room/scene/walks.js'
 
@@ -49,4 +49,14 @@ test('there is a drawing for everything that can be chosen', () => {
   assert.deepEqual(Object.keys(WALLS), DECOR.walls)
   assert.deepEqual(Object.keys(RUGS), DECOR.rug)
   assert.deepEqual(Object.keys(POSTERS), DECOR.poster)
+})
+
+test('the watering can is over the pot, and nobody stands in it', () => {
+  const { x, z, face } = HABITS.water
+  const [dx, dz] = [PLANT.x - x, PLANT.z - z]
+  // How far the pot is to the side of the hand with the can, and in front of the feet.
+  const side = dx * Math.cos(face) - dz * Math.sin(face) - 0.2
+  const front = dx * Math.sin(face) + dz * Math.cos(face)
+  assert.ok(Math.abs(side) < PLANT.reach / 2, `${side} to the side`)
+  assert.ok(front > 0.8 && front < 1, `${front} in front`)
 })

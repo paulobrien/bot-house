@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BED, EDGE, blanketAt } from './bed.js'
 import { DECOR, POSTERS, RUGS, WALLS } from './decor.js'
+import { PLANT } from './habits.js'
 import { makeOutside } from './outside.js'
 import * as P from './paint.js'
 import { CAT, makeCat } from './pet.js'
@@ -577,7 +578,13 @@ export function makeStage(renderer, clock) {
     { cast: false },
   )
   under(-2.35, 2.35, 1.05, 1.05)
-  plant(scene, [-2.38, 0, 2.38], { size: 1.35, leaves: 20, long: 0.72, wide: 0.24, pot: '#f0e6d2' })
+  plant(scene, [PLANT.x, 0, PLANT.z], {
+    size: PLANT.size,
+    leaves: 20,
+    long: 0.72,
+    wide: 0.24,
+    pot: '#f0e6d2',
+  })
 
   // ---- The bed, at the front on the right ----
   const bed = group(BED.x, 0, BED.z)

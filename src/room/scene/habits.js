@@ -1,9 +1,13 @@
+/** The big plant: where its pot is, how high the soil is, and how far the soil reaches. */
+export const PLANT = { x: -2.38, z: 2.38, size: 1.35, soil: 0.37, reach: 0.23 }
+
 /**
  * Small things to do about the room, standing up: where, which way to face, and for how many
  * seconds. `turn` is which way to face in the middle, when there is something to show.
  */
 export const HABITS = {
-  water: { x: -1.6, z: 1.68, face: -0.82, long: 7 },
+  // Turned a little, so that the hand with the can is in line with the pot.
+  water: { x: -1.7, z: 1.77, face: -1.04, long: 7 },
   read: { x: -1.95, z: -1.5, face: -Math.PI / 2, turn: 0.75, long: 16 },
   sip: { x: 1.02, z: -1.22, face: 2.85, turn: 0.7, long: 11 },
   gaze: { x: 0.2, z: -1.85, face: Math.PI, long: 10 },

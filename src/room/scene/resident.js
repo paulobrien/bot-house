@@ -407,7 +407,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
         pour = t > 1.2 && t < long - 1.2 ? 1 : 0
         inUse = t < long - 0.3 ? 'water' : null
         right.want = 1
-        right.goal.set(0.2, 0.68 + pour * 0.06, 0.4)
+        right.goal.set(0.2, 0.72 + pour * 0.12, 0.42)
         go.lean = pour * 0.07
         go.nod = 0.12
       } else if (at.mode === 'read' && has) {
