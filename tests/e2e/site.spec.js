@@ -35,7 +35,9 @@ test('opens a character with the keyboard, keeps it, and goes back to Jolly', as
   await expect(panel).toBeHidden()
 
   await page.reload()
-  await expect(page.getByRole('img', { name: 'A small room where Wizard lives' })).toBeVisible()
+  await expect(
+    page.getByRole('application', { name: 'A small room where Wizard lives' }),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Character' }).click()
   await page.getByRole('button', { name: 'Go back to Jolly' }).click()
   await expect(panel.getByText('Jolly is back.')).toBeVisible()
@@ -72,6 +74,30 @@ test('reaches what is in the room with the keyboard', async ({ page }) => {
     'true',
   )
   await expect(panel.getByRole('button', { name: 'Wake the cat' })).toBeEnabled()
+})
+
+test('turns and zooms the room with the keyboard, and keeps it', async ({ page }) => {
+  const view = () => page.evaluate(() => JSON.parse(localStorage.getItem('muse-room'))?.view)
+  const room = page.getByRole('application')
+  await expect(page.getByText('Arrow keys turn the room.')).toBeHidden()
+  await page.keyboard.press('Tab')
+  await expect(room).toBeFocused()
+  await expect(page.getByText('Arrow keys turn the room.')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('+')
+  await expect.poll(async () => (await view())?.round).toBeCloseTo(Math.PI / 4 - 0.1, 2)
+  expect((await view()).up).toBeCloseTo(1.2, 2)
+  expect((await view()).near).toBeCloseTo(1 / 1.1, 2)
+  // It stops at the wall.
+  for (let press = 0; press < 12; press++) await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => (await view()).round).toBeCloseTo(0.12, 2)
+  await page.reload()
+  await expect(page.locator('#loading')).toBeHidden()
+  await room.focus()
+  await page.keyboard.press('Home')
+  await expect.poll(async () => (await view()).round).toBeCloseTo(Math.PI / 4, 2)
+  expect((await view()).near).toBe(1)
 })
 
 test('goes back to the usual if what it kept is no longer a choice', async ({ page }) => {

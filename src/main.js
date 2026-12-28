@@ -207,6 +207,7 @@ if (room) {
   // For trying things from the console while developing.
   if (import.meta.env.DEV) window.room = room
   $('tools').hidden = false
+  $('view').tabIndex = 0
   // The room is fitted into what the buttons leave free.
   new ResizeObserver(() => {
     const free = innerHeight - $('tools').getBoundingClientRect().top

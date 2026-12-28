@@ -43,6 +43,10 @@ export const timeOfDay = (hours) =>
       ? 'evening'
       : 'night'
 
+/** Where it is seen from at first, and how far one press of an arrow key turns it. */
+const FRONT = { round: Math.PI / 4, up: 1.1 }
+const TURN = 0.1
+
 /**
  * Draws a room into an element, which it fills. Nothing is drawn until `play` is first called, even
  * to pause it, so that nobody sees it before it has its character and settings.
@@ -54,9 +58,11 @@ export const timeOfDay = (hours) =>
  *   `viewed` is called when that changes
  * - `pressed` is called with `record`, `board` or `note` when someone touches one. The room sees to
  *   the lamp, curtains, globe and cat itself
- * - `zoom` lets the wheel or two fingers zoom, for a room that has a page to itself
+ * - `zoom` lets the wheel, two fingers or `+` and `-` zoom, for a room that has a page to itself
  * - `drawn` is called once it can be seen
  * - `lost` is called if the browser takes the drawing away. The room is then of no more use
+ *
+ * If the page lets the element have the keyboard, the arrow keys turn the room and Home puts it back.
  */
 export function makeRoom(
   holder,
@@ -147,8 +153,8 @@ export function makeRoom(
   let near = within(view?.near, NEAREST, FURTHEST, 1)
   gap.setFromSphericalCoords(
     reach,
-    within(view?.up, controls.minPolarAngle, controls.maxPolarAngle, 1.1),
-    within(view?.round, controls.minAzimuthAngle, controls.maxAzimuthAngle, Math.PI / 4),
+    within(view?.up, controls.minPolarAngle, controls.maxPolarAngle, FRONT.up),
+    within(view?.round, controls.minAzimuthAngle, controls.maxAzimuthAngle, FRONT.round),
   )
   camera.position.copy(middle).add(gap)
   controls.target.copy(middle)
@@ -184,6 +190,22 @@ export function makeRoom(
     camera.position
       .copy(controls.target)
       .addScaledVector(gap.normalize(), far + (reach - far) * amount)
+  }
+
+  /** How far the keys have asked it to turn, that it has not turned yet. */
+  const asked = { round: 0, up: 0 }
+  const angles = new THREE.Spherical()
+  function turnCamera(amount) {
+    if (!asked.round && !asked.up) return
+    angles.setFromVector3(gap.copy(camera.position).sub(controls.target))
+    angles.theta += asked.round * amount
+    angles.phi += asked.up * amount
+    // `controls` keeps it within the walls.
+    camera.position.copy(controls.target).add(gap.setFromSpherical(angles))
+    for (const way of ['round', 'up']) {
+      asked[way] *= 1 - amount
+      if (Math.abs(asked[way]) < 0.001) asked[way] = 0
+    }
   }
 
   // ---- What it shows ----
@@ -259,6 +281,7 @@ export function makeRoom(
     stage.outside.move(t, dt)
 
     moveCamera(dt ? 1 - Math.exp(-dt * 3.5) : 1)
+    turnCamera(dt ? 1 - Math.exp(-dt * 9) : 1)
     controls.update()
     if (!dt || frames++ % LEVELS[level].shadows === 0) renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camera)
@@ -364,11 +387,14 @@ export function makeRoom(
       near,
       curtains: closed,
     })
-  controls.addEventListener('end', () => {
-    turning = false
-    // It goes on turning for a moment after it is let go.
+  /** It goes on turning for a moment after it is let go. */
+  function tellSoon() {
     clearTimeout(settling)
     settling = setTimeout(tell, 500)
+  }
+  controls.addEventListener('end', () => {
+    turning = false
+    tellSoon()
   })
   function zoomBy(amount) {
     near = within(near * amount, NEAREST, FURTHEST, 1)
@@ -404,6 +430,28 @@ export function makeRoom(
       canvas.addEventListener(end, (event) => fingers.delete(event.pointerId))
     }
   }
+
+  /** Turns it the way that dragging does. */
+  function steer(event) {
+    if (event.target !== holder || event.ctrlKey || event.metaKey || event.altKey || !ready) return
+    const { key } = event
+    if (key === 'ArrowLeft') asked.round += TURN
+    else if (key === 'ArrowRight') asked.round -= TURN
+    else if (key === 'ArrowUp') asked.up += TURN
+    else if (key === 'ArrowDown') asked.up -= TURN
+    else if (key === 'Home') {
+      asked.round = FRONT.round - controls.getAzimuthalAngle()
+      asked.up = FRONT.up - controls.getPolarAngle()
+      near = 1
+      size()
+    } else if (zoom && (key === '+' || key === '=')) zoomBy(1 / 1.1)
+    else if (zoom && key === '-') zoomBy(1.1)
+    else return
+    event.preventDefault()
+    still()
+    tellSoon()
+  }
+  holder.addEventListener('keydown', steer)
 
   const ray = new THREE.Raycaster()
   const spot = new THREE.Vector2()
@@ -588,6 +636,7 @@ export function makeRoom(
       gone = true
       clearTimeout(settling)
       document.removeEventListener('pointerup', touched)
+      holder.removeEventListener('keydown', steer)
       watch.disconnect()
       controls.dispose()
       scene.traverse((thing) => {

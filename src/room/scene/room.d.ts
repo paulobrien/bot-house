@@ -48,7 +48,10 @@ export interface View {
 export const DEFAULT_CHARACTER: unknown
 export function timeOfDay(hours: number): TimeOfDay
 
-/** Throws if the browser cannot show 3D. */
+/**
+ * Throws if the browser cannot show 3D. If `holder` can have the keyboard, the arrow keys turn the
+ * room and Home puts it back.
+ */
 export function makeRoom(
   holder: HTMLElement,
   options: {

@@ -38,7 +38,7 @@ If your assistant cannot open web pages, use **Copy it with the directions** in 
 
 ## Use
 
-- **Drag** to turn the room, and scroll or pinch to zoom.
+- **Drag** to turn the room, and scroll or pinch to zoom. On a keyboard, press Tab to reach the room, then use the arrow keys, + and −. Home puts it back.
 - **Click the character** to say hello.
 - **Room** has the walls, rug, picture, cat and season.
 - **Pause** stops the drawing altogether. It starts paused if your device is set to reduce motion.
@@ -116,7 +116,7 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
 - There is one room. The seasons are those of the northern half of the world, unless you choose one.
-- Turning the room takes a mouse or a finger. Everything else can be done with a keyboard: **Room** has buttons for the things in it.
+- The things in the room can only be reached with a keyboard from the buttons under **Room**, not in the room itself.
 - On phones, tablets and slow computers it draws less finely, to run smoothly and save the battery.
 - The page is in English only.
 - Tested in Chrome on Windows. Safari, Firefox, phones and screen readers have not been tested properly yet.
