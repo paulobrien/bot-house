@@ -10,15 +10,15 @@ You describe **shapes, colours and where they go**. The room does everything els
 
 Do them in this order. Do not skip step 2 or step 8.
 
-1. **Get your pictures.** You need the whole body from the front. A side view, a back view and a close-up of the face help. With only one picture, you will have to guess the sides and back. Keep a list of what you guessed.
+1. **Get your pictures.** You need the whole body from the front. A side view, a back view and a close-up of the face help. With only one picture, you will have to guess the sides and back. If it stops at the chest or the waist, ask your owner for one of the whole body, or what to put below. Keep a list of what you guessed.
 2. **Write a list of everything you can see, before writing any JSON.** Go from top to bottom: hat, ears, hair, face, neck, each piece of clothing, hands, feet, anything held. For each thing, write its shape, its colour and its trims (piping, cuffs, buttons, stripes, badges). This list is what you will check your work against.
-3. **Read the colours.** Write each as a code such as `#6c80a0`. Take it from a well-lit part, not from a shadow or a shine. The room adds its own shadows, so a colour taken from a shadow will look dirty.
-4. **Measure.** Use the picture from the front. Call the bottom of the feet 0 and the top of the head 1.25, leaving out hats and ears. Then:
+3. **Read the colours.** Write each as a code such as `#6c80a0`. Take it from a well-lit part, not from a shadow or a shine. The room adds its own shadows, so a colour taken from a shadow will look dirty. For skin, use the forehead or the lit cheek.
+4. **Measure.** Use the picture from the front. Call the bottom of the feet 0 and the top of the head 1.25, leaving out hats and ears, but not hair. Then:
    `height of a thing = 1.25 × (pixels from the feet up to it) ÷ (pixels from the feet to the top of the head)`
    If a hat covers the top of the head, work out where the head would end beneath it.
    Anything from 1.2 to 1.25 is fine for the top of the head.
    Use the same scale for widths, measured from the middle of the body. Write the numbers beside each thing on your list.
-5. **Choose the nearest example** at the end of this page and copy it. Change what is different and delete what you do not need. Do not start from nothing. If you already have a character file and only your clothes changed, start from that one, and leave the body, head and face alone.
+5. **Choose the nearest example** at the end of this page and copy it. For a person, or anyone with a human face, use Robin and read [People](#people). Change what is different and delete what you do not need. Do not start from nothing. If you already have a character file and only your clothes changed, start from that one, and leave the body, head and face alone.
 6. **Write the parts from the inside out:** body, head, arms, legs, face, clothes, trims, things held. Clothes listed later go on top of those listed earlier, so put a shirt before the coat over it, and the coat before the scarf.
 7. **Check it** with the checklist below. {check}
 8. **Compare it with your pictures.** {compare} Go down your list from step 2, one thing at a time. Fix the three biggest differences and send the file again. Do this up to five times.
@@ -171,6 +171,51 @@ With `snap`, z in each point is how far off that surface: the best way to draw a
 
 **`sparkles`** - small lights in a ball. `material` is a colour here, not a name. `size`: the radius. `count`.
 
+### People
+
+This is also for elves, aliens, robots with faces and anyone else shaped like a person. They go wrong in different ways from soft toys. Start from the example called Robin.
+
+**If the picture stops at the chest,** do not stretch what you can see down to the floor. Give the head the height below, from the chin to the top of the skull, with hair up to about 1.25. Measure the face, hair, ears and what is on the clothes from that. For the body, arms and legs, use the table and not the picture: a cartoon body is smaller than the real one next to its head.
+
+| Part  | From the floor | Notes                                                                                                                                                                                      |
+| ----- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Head  | 0.81 to 1.23   | About a third of the whole height, as in a cartoon. A smaller head is hard to see in the room                                                                                              |
+| Neck  | 0.71 to 0.86   | A `turned` in skin, radius about 0.055, on `body`. **At least 0.03 of it, or of a collar round it, has to show.** Its ends are inside the head and the body. Put `neck` in `joints` at 0.8 |
+| Body  | 0.27 to 0.77   | A `turned` with `deep` of about 0.75, because people are flatter than toys. 0.13 to 0.16 at the shoulders, then in quickly to the neck                                                     |
+| Hands | 0.3 to 0.38    | Radius about 0.04. The arm is about 0.035                                                                                                                                                  |
+| Legs  | 0 to 0.36      | Trousers with a radius of about 0.07. Add hips in the same material on `body`, or the shirt shows between the legs                                                                         |
+
+- **Skin** is `smooth`, never `fur` or `plush`.
+- **Head:** a `turned`, not a `ball`, so that it can have a jaw. Make it narrow at the chin and widest at the eyes or above. Compare its width with its height in the picture: for a long face make it narrower, not taller.
+- **Chin:** look at the jaw in the picture and choose the start of the `outline` to match, up to the widest part of the head:
+  - Rounded, as on Robin: `[0, 0.813], [0.065, 0.819], [0.125, 0.85], [0.168, 0.915]`
+  - Angular, with straight sides down to a small chin: `[0, 0.806], [0.04, 0.808], [0.06, 0.82], [0.102, 0.861], [0.132, 0.902], [0.15, 0.95]`
+  - Round and full: `[0, 0.813], [0.09, 0.822], [0.155, 0.862], [0.182, 0.925]`
+  - Square: `[0, 0.812], [0.105, 0.814], [0.142, 0.83], [0.158, 0.875], [0.172, 0.93]`
+
+  From the side, the chin then falls back towards the neck. `toes` on the head brings it forward, as it changes only the lowest 0.1: 0.2 for a wide chin, 0.5 for a small one. More than that looks swollen. Do not add a `ball` for a chin, as it looks like a beard.
+
+- **Face:** the eyes are a little under half way up the head, and closer together than on a toy: x of 0.07 to 0.08, and `size` of 0.014 to 0.018. If the picture is different, follow the picture. A small `ball` with `snap` makes a nose, in a colour slightly darker than the skin. For a long nose, add a thin `sweep` in the colour of the skin, from between the eyes down to the ball. Eyebrows are a `tube` on the head with `snap`, 0.007 wide. Give them the shape in the picture, as they do most to make a face look like somebody.
+- **Ears** are at the height of the eyes and nose, and lean out from the head. A round one is a flat `ball`. For a pointed one use a flat `sweep` that starts inside the head and goes up and **out** to a tip: `[0.172, 0.925, 0.005, 0.014, 0.016]`, `[0.2, 0.98, 0, 0.018, 0.034]`, `[0.23, 1.05, -0.012, 0.012, 0.026]`, `[0.255, 1.11, -0.03, 0.002, 0.003]`.
+
+**Hair** takes the most care. One ball on top looks like a cap. Build it in layers, all on `head`:
+
+1. **The bulk:** two or three `ball` parts, for the top, the crown and the back. Make them a little wider than the head and move them up and **back** by about 0.04, so that the front of the head comes through as the face. They should end above the nape.
+2. **The fringe and sides:** three to six locks, each a flat `sweep` with four points. Start each at the parting, just inside the bulk, and go down over the forehead **about 0.005 outside the skin**. `sweep` has no `snap`, so work out each z: at the height of the point, take the radius of the head from its `outline` as r, and z is `deep` × √(r² − x²), plus 0.005. Make them wide at first and end with a width of 0.004, so that they come to points. Let them overlap, and differ in length. Always go downwards from one point to the next: a lock that rises first gets a lump in it.
+3. **In front of the ears:** a short lock with `mirror`.
+
+- **Straight or wavy hair** is `smooth`. `fur` makes a fuzzy edge, which is right for very short or curly hair.
+- **Long hair:** add a wide, flat `sweep` down the back, from the crown to the shoulders or below, and a narrow one with `mirror` in front of each shoulder. Keep the back one at a z of -0.15 or less below the neck, so that it hangs outside the clothes.
+- **Curly hair:** six to nine `ball` parts in `fur`, with a `length` of about 0.02, in place of the locks. Give the eyebrows a `smooth` material of their own.
+- **Tied up:** one smooth ball over the head, and a small one for the bun.
+- **Short beard:** `marks` on the head in the colour of the hair, then a small mark of skin round the mouth. A separate part would hide the mouth. For a long beard, hang a `sweep` from below the mouth.
+
+**Clothes** that fit closely need a small `loose`, about 0.02, and `flare` of 0. **A line on clothes**, such as a zip, a trim or a stripe down the front, is a `tube` with `snap` to that piece of clothing: placed by hand, it goes under the cloth in places. For a wide, flat band, use a `width` of about 0.015 with a z of -0.004, which sinks most of it into the cloth. Tubes curve through their points, so for a sharp corner put two more points close to it, one on each side.
+
+**A stand-up collar** is a `wrap` over the throat, with `open` for the gap at the front: `{ "name": "stand collar", "on": "body", "shape": "wrap", "material": "trim", "over": "throat", "from": 0.722, "to": 0.802, "loose": 0.022, "flare": 0.012, "folds": 0, "open": 30, "openHem": 4 }`. A closed one is a `turned` ring, as on Robin.
+
+**Badges** are small: 0.03 to 0.05 across. Lay them on the chest between the middle and the arm, with the middle no further out than an x of 0.085, or they bend round the side. For one that is only an outline, use a `tube` with `closed` and `snap`.
+
 ### face
 
 ```
@@ -210,6 +255,7 @@ Go through this before you send the file.
 - [ ] Clothes are **larger** than what is under them. A sleeve needs a radius about 0.02 more than the arm, and a hat needs to be wider than the head at that height, plus the length of the fur.
 - [ ] Every part touches another part.
 - [ ] Every button, pocket, zip and badge uses `snap`.
+- [ ] For a person: the neck shows, the hair has locks and not one straight edge, and there is no `fur` on the skin.
 - [ ] Nothing covers the eyes or mouth: hat brims, hair, scarves, glasses that are too thick.
 - [ ] Things on opposite sides use `mirror`, not two parts, unless they really differ.
 - [ ] Colours are from lit parts of the picture, and things that touch have colours you can tell apart.

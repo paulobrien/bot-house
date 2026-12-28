@@ -27,6 +27,7 @@ test('the directions explain everything that a character file can have', () => {
 const FILES = {
   jolly: 'src/room/scene/characters/jolly.json',
   fox: 'src/room/scene/characters/fox.json',
+  robin: 'src/room/scene/characters/robin.json',
   cat: 'tests/characters/cat.json',
   dog: 'tests/characters/dog.json',
   wizard: 'tests/characters/wizard.json',

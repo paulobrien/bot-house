@@ -1,5 +1,6 @@
 import { SHAPES } from './scene/character.js'
 import fox from './scene/characters/fox.json' with { type: 'json' }
+import robin from './scene/characters/robin.json' with { type: 'json' }
 import jolly from './scene/characters/jolly.json' with { type: 'json' }
 import { writeCharacter } from './scene/write.js'
 
@@ -63,5 +64,10 @@ export const directions = ({ check, compare, text }) =>
       'an animal in clothes',
       'A separate head with ears, a muzzle and glasses. A raincoat with buttons and pockets, trousers, boots, a scarf and a tail.',
       fox,
+    ),
+    example(
+      'a person',
+      'Robin has a head with a jaw, a neck, hair in locks, a shirt under a jumper, trousers, trainers and a watch.',
+      robin,
     ),
   ].join('\n\n')

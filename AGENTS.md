@@ -9,7 +9,7 @@ Profile: tool-or-game. The house standards are in the private `paulobrien/standa
 - **Files that people already have must keep working.** Do not rename or remove settings in `botdeck-character/1`, or tighten a limit, without converting old files. The name of the format stays as it is.
 - **A character file is untrusted data.** Everything goes through `readCharacter` first. Never run, fetch or insert anything from it as HTML.
 - **Nothing leaves the browser.** No analytics, outside services or requests to other addresses. `public/_headers` enforces this, so do not loosen it.
-- **Only invented characters in Git.** Jolly, the fox, the cat, the dog and the wizard are. Someone's own character or pictures are not.
+- **Only invented characters in Git.** Jolly, Robin, the fox, the cat, the dog and the wizard are. Someone's own character or pictures are not.
 - No secrets, personal data or account ids in Git.
 
 ## How it fits together
@@ -31,7 +31,7 @@ After changing `src/room`:
 1. Commit it here, and push.
 2. In BotDeck, run `npm run room:update`. It takes the last commit from a `muse-room` folder beside it, or from GitHub.
 3. Test the widget there, and push that too.
-4. Run `npm run check:botdeck` here. A workflow also runs it after each push that changes the room, and every day. It fails until both are the same.
+4. Run `npm run check:botdeck` here. A workflow also runs it every day, and after each push that changes the room, when it waits up to 40 minutes for BotDeck. It fails if they are still different.
 
 Use the same version of Three.js in both. `room:update` stops if they differ.
 

@@ -1,0 +1,367 @@
+{
+  "format": "botdeck-character/1",
+  "name": "Robin",
+  "joints": { "shoulder": [0.15, 0.675], "hip": [0.08, 0.3], "neck": 0.8, "arms": 12 },
+  "materials": {
+    "skin": { "finish": "smooth", "colour": "#b67a55" },
+    "nose": { "finish": "smooth", "colour": "#a4674a" },
+    "hair": { "finish": "smooth", "colour": "#3a241d" },
+    "knit": {
+      "finish": "cloth",
+      "colour": "#d99a2b",
+      "pattern": { "style": "knit", "colour": "#c58722", "size": 0.1 }
+    },
+    "rib": { "finish": "cloth", "colour": "#c58722" },
+    "shirt": { "finish": "cloth", "colour": "#f4efe6" },
+    "trousers": { "finish": "cloth", "colour": "#2f4461" },
+    "shoe": { "finish": "smooth", "colour": "#b8433a" },
+    "sole": { "finish": "smooth", "colour": "#f4efe6" },
+    "strap": { "finish": "smooth", "colour": "#4a3026" },
+    "metal": { "finish": "shiny", "colour": "#d8c9a8" }
+  },
+  "parts": [
+    {
+      "name": "body",
+      "on": "body",
+      "shape": "turned",
+      "material": "shirt",
+      "deep": 0.76,
+      "outline": [
+        [0, 0.27],
+        [0.11, 0.275],
+        [0.132, 0.34],
+        [0.135, 0.5],
+        [0.146, 0.62],
+        [0.138, 0.69],
+        [0.095, 0.742],
+        [0.06, 0.762],
+        [0, 0.768]
+      ]
+    },
+    {
+      "name": "hips",
+      "on": "body",
+      "shape": "turned",
+      "material": "trousers",
+      "deep": 0.8,
+      "outline": [
+        [0, 0.262],
+        [0.115, 0.268],
+        [0.138, 0.3],
+        [0.138, 0.345],
+        [0, 0.36]
+      ]
+    },
+    {
+      "name": "throat",
+      "on": "body",
+      "shape": "turned",
+      "material": "skin",
+      "outline": [
+        [0, 0.7],
+        [0.056, 0.71],
+        [0.053, 0.78],
+        [0.058, 0.85],
+        [0, 0.86]
+      ]
+    },
+    {
+      "name": "head",
+      "on": "head",
+      "shape": "turned",
+      "material": "skin",
+      "deep": 0.95,
+      "outline": [
+        [0, 0.813],
+        [0.065, 0.819],
+        [0.125, 0.85],
+        [0.168, 0.915],
+        [0.187, 1],
+        [0.186, 1.08],
+        [0.155, 1.17],
+        [0.08, 1.222],
+        [0, 1.232]
+      ]
+    },
+    {
+      "name": "arm",
+      "on": "rightArm",
+      "mirror": true,
+      "shape": "turned",
+      "material": "skin",
+      "outline": [
+        [0, 0.295],
+        [0.028, 0.302],
+        [0.041, 0.34],
+        [0.034, 0.385],
+        [0.034, 0.5],
+        [0, 0.7]
+      ]
+    },
+    {
+      "name": "leg",
+      "on": "rightLeg",
+      "mirror": true,
+      "shape": "turned",
+      "material": "trousers",
+      "outline": [
+        [0.071, 0.075],
+        [0.07, 0.15],
+        [0.076, 0.3],
+        [0, 0.36]
+      ]
+    },
+    {
+      "name": "turn-up",
+      "on": "rightLeg",
+      "mirror": true,
+      "shape": "turned",
+      "material": "trousers",
+      "corners": true,
+      "outline": [
+        [0.07, 0.072],
+        [0.079, 0.072],
+        [0.08, 0.108],
+        [0.069, 0.11]
+      ]
+    },
+    {
+      "name": "shoe",
+      "on": "rightLeg",
+      "mirror": true,
+      "shape": "turned",
+      "material": "shoe",
+      "toes": 0.5,
+      "outline": [
+        [0, 0.01],
+        [0.064, 0.014],
+        [0.068, 0.045],
+        [0.055, 0.08],
+        [0.05, 0.12],
+        [0, 0.125]
+      ]
+    },
+    {
+      "name": "sole",
+      "on": "rightLeg",
+      "mirror": true,
+      "shape": "turned",
+      "material": "sole",
+      "toes": 0.5,
+      "corners": true,
+      "outline": [
+        [0, 0],
+        [0.071, 0],
+        [0.073, 0.022],
+        [0.066, 0.024],
+        [0, 0.024]
+      ]
+    },
+    {
+      "name": "jumper",
+      "on": "body",
+      "shape": "wrap",
+      "material": "knit",
+      "over": "body",
+      "from": 0.31,
+      "to": 0.745,
+      "loose": 0.02,
+      "flare": 0,
+      "edge": { "material": "rib", "width": 0.008 }
+    },
+    {
+      "name": "collar",
+      "on": "body",
+      "shape": "turned",
+      "material": "shirt",
+      "corners": true,
+      "outline": [
+        [0.1, 0.738],
+        [0.064, 0.796],
+        [0.058, 0.796],
+        [0.062, 0.745]
+      ]
+    },
+    {
+      "name": "sleeve",
+      "on": "rightArm",
+      "mirror": true,
+      "shape": "turned",
+      "material": "knit",
+      "outline": [
+        [0.052, 0.4],
+        [0.06, 0.44],
+        [0.06, 0.54],
+        [0.062, 0.62],
+        [0.054, 0.68],
+        [0, 0.72]
+      ]
+    },
+    {
+      "name": "cuff",
+      "on": "rightArm",
+      "mirror": true,
+      "shape": "turned",
+      "material": "rib",
+      "corners": true,
+      "outline": [
+        [0.042, 0.392],
+        [0.054, 0.392],
+        [0.056, 0.428],
+        [0.044, 0.43]
+      ]
+    },
+    {
+      "name": "watch strap",
+      "on": "leftArm",
+      "shape": "turned",
+      "material": "strap",
+      "corners": true,
+      "outline": [
+        [0.033, 0.366],
+        [0.043, 0.366],
+        [0.043, 0.384],
+        [0.033, 0.384]
+      ]
+    },
+    {
+      "name": "watch",
+      "on": "leftArm",
+      "shape": "ball",
+      "material": "metal",
+      "at": [-0.193, 0.375, 0],
+      "size": [0.007, 0.016, 0.016]
+    },
+    {
+      "name": "hair",
+      "on": "head",
+      "shape": "ball",
+      "material": "hair",
+      "at": [0, 1.075, -0.035],
+      "size": [0.205, 0.182, 0.195]
+    },
+    {
+      "name": "top of hair",
+      "on": "head",
+      "shape": "ball",
+      "material": "hair",
+      "at": [0, 1.19, 0.01],
+      "size": [0.15, 0.075, 0.148]
+    },
+    {
+      "name": "back of hair",
+      "on": "head",
+      "shape": "ball",
+      "material": "hair",
+      "at": [0, 1, -0.062],
+      "size": [0.186, 0.155, 0.148]
+    },
+    {
+      "name": "fringe 1",
+      "on": "head",
+      "shape": "sweep",
+      "material": "hair",
+      "points": [
+        [-0.07, 1.23, 0.06, 0.05, 0.02],
+        [-0.105, 1.185, 0.112, 0.045, 0.018],
+        [-0.142, 1.125, 0.122, 0.034, 0.014],
+        [-0.168, 1.05, 0.105, 0.004, 0.004]
+      ]
+    },
+    {
+      "name": "fringe 2",
+      "on": "head",
+      "shape": "sweep",
+      "material": "hair",
+      "points": [
+        [-0.06, 1.235, 0.06, 0.055, 0.022],
+        [-0.035, 1.198, 0.127, 0.055, 0.02],
+        [0, 1.148, 0.163, 0.042, 0.015],
+        [0.04, 1.105, 0.18, 0.004, 0.004]
+      ]
+    },
+    {
+      "name": "fringe 3",
+      "on": "head",
+      "shape": "sweep",
+      "material": "hair",
+      "points": [
+        [-0.05, 1.24, 0.05, 0.055, 0.024],
+        [0.02, 1.212, 0.115, 0.06, 0.022],
+        [0.075, 1.16, 0.143, 0.048, 0.016],
+        [0.118, 1.098, 0.153, 0.004, 0.004]
+      ]
+    },
+    {
+      "name": "fringe 4",
+      "on": "head",
+      "shape": "sweep",
+      "material": "hair",
+      "points": [
+        [-0.02, 1.24, 0.03, 0.055, 0.026],
+        [0.075, 1.21, 0.075, 0.06, 0.024],
+        [0.14, 1.15, 0.092, 0.048, 0.018],
+        [0.178, 1.07, 0.098, 0.004, 0.004]
+      ]
+    },
+    {
+      "name": "sideburn",
+      "on": "head",
+      "shape": "sweep",
+      "material": "hair",
+      "points": [
+        [0.186, 1.1, 0.03, 0.02, 0.05],
+        [0.193, 1.03, 0.045, 0.012, 0.032],
+        [0.186, 0.965, 0.048, 0.004, 0.006]
+      ],
+      "mirror": true
+    },
+    {
+      "name": "ear",
+      "on": "head",
+      "mirror": true,
+      "shape": "ball",
+      "material": "skin",
+      "at": [0.196, 0.985, -0.005],
+      "turn": [0, 25, -8],
+      "size": [0.016, 0.043, 0.03]
+    },
+    {
+      "name": "eyebrow",
+      "on": "head",
+      "mirror": true,
+      "shape": "tube",
+      "snap": "head",
+      "material": "hair",
+      "width": 0.007,
+      "points": [
+        [0.045, 1.046, 0.002],
+        [0.08, 1.056, 0.002],
+        [0.115, 1.043, 0.002]
+      ]
+    },
+    {
+      "name": "nose",
+      "on": "head",
+      "shape": "ball",
+      "material": "nose",
+      "snap": "head",
+      "at": [0, 0.938, 0.004],
+      "size": [0.02, 0.022, 0.02]
+    }
+  ],
+  "face": {
+    "on": "head",
+    "cheeks": { "colour": "#a8543f", "at": [0.108, 0.93], "size": [0.03, 0.022], "strength": 0.45 },
+    "eyes": { "at": [0.076, 0.99], "size": 0.0175, "colour": "#1a1210" },
+    "mouth": {
+      "style": "curve",
+      "at": [0, 0.888],
+      "width": 0.036,
+      "line": 0.003,
+      "colour": "#5a2620"
+    },
+    "lines": []
+  },
+  "laptop": { "colour": "#d99a2b", "trim": "#f4efe6" }
+}
