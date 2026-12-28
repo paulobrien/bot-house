@@ -6,6 +6,7 @@ import { CHAIR } from './places.js'
 import { finishOf } from './finishes.js'
 import { isFur, shapeCharacter, shellsFor } from './shaping.js'
 import { bunch, sheet, tube } from './shapes.js'
+import { findTails } from './tails.js'
 
 const RAD = Math.PI / 180
 /** The keyboard on the desk: where its middle is, and how high its keys are. */
@@ -237,6 +238,8 @@ export function makeFigure(c) {
   const arms = [-1, 1].map((side) => makeArm(side, shoulder, size))
   const legs = [-1, 1].map((side) => limb(side * hip[0], hip[1]))
   body.add(...arms.map((a) => a.upper))
+  const { tails, of: onTail } = findTails(made, c.parts)
+  for (const tail of tails) body.add(tail.bones[0])
   const held = made.filter((m) => m.joint === 'held')
   const grip = bunch()
   const holding = bunch(grip)
@@ -274,30 +277,34 @@ export function makeFigure(c) {
       m.trim && m.when,
       m.words?.name,
       m.geometry.morphAttributes.position && m.name,
+      tails.indexOf(onTail.get(m)?.tail),
     ].join('|')
-    piles.set(key, [...(piles.get(key) ?? []), { ...m, bare }])
+    piles.set(key, [...(piles.get(key) ?? []), { ...m, bare, ...onTail.get(m) }])
   }
   const items = []
   const loose = [] // scarves, whose ends move out of the way of the arms
   for (const pile of piles.values()) {
     const [first] = pile
-    const arm = { leftArm: arms[0], rightArm: arms[1] }[first.joint]
+    // What bends it: an arm, a tail or nothing.
+    const rig = { leftArm: arms[0], rightArm: arms[1] }[first.joint] ?? first.tail
     const solid = (g, material) =>
-      arm ? bending(arm.skin(g), material, arm.skeleton) : new THREE.Mesh(g, material)
+      rig ? bending(g, material, rig.skeleton) : new THREE.Mesh(g, material)
     let object
     if (first.shape === 'sparkles')
       object = bunch(...pile.map((m) => finishOf.sparkles(m.geometry, m.material)))
     else if (first.words) {
       object = solid(
-        first.geometry.clone(),
+        rig ? rig.skin(first.geometry.clone()) : first.geometry.clone(),
         finishOf.words(first.words, c.materials[first.material].colour),
       )
       object.receiveShadow = true
     } else {
       const material = c.materials[first.material]
       const marked = pile.some((m) => m.geometry.attributes.color)
-      const shapes = pile.map(({ geometry }) => {
+      const shapes = pile.map((m) => {
+        const { geometry } = m
         const g = geometry.clone()
+        rig?.skin(g, m.own)
         if (marked && !g.attributes.color)
           g.setAttribute(
             'color',
@@ -319,14 +326,13 @@ export function makeFigure(c) {
       }
       if (isFur(material)) {
         const { at, size, square } = c.face.skin ?? {}
-        if (arm) arm.skin(g)
         object = fur(g, {
           colour: material.colour,
           length: material.length,
           shells: shellsFor(material),
           hides: true,
           marked,
-          skeleton: arm?.skeleton,
+          skeleton: rig?.skeleton,
           fine: material.length >= 0.024 ? 105 : 105 + ((0.024 - material.length) / 0.02) * 155,
           face: first.bare
             ? { x: at[0], y: at[1], w: size[0], h: size[1], round: square }
@@ -341,7 +347,7 @@ export function makeFigure(c) {
       }
     }
     homes[first.joint].add(object)
-    if (first.joint !== 'held') items.push({ when: first.when, object })
+    if (first.joint !== 'held') items.push({ when: first.when, object, tail: first.tail })
   }
   // The laptop goes on top of the legs, and just clear of whatever is worn in front.
   const desk = new THREE.Vector3(0, hip[1] + 0.1, 0.2)
@@ -350,7 +356,10 @@ export function makeFigure(c) {
   let behind = 0.2
   // How far the front of someone lying down is above the mattress, for the blanket.
   let high = 0.4
-  for (const { joint, when, geometry } of made) {
+  for (const m of made) {
+    // A tail gets out of the way.
+    if (onTail.has(m)) continue
+    const { joint, when, geometry } = m
     if (joint === 'body' && when.includes('sleep')) {
       const p = geometry.morphAttributes.position?.[0] ?? geometry.attributes.position
       for (let i = 0; i < p.count; i++)
@@ -393,6 +402,7 @@ export function makeFigure(c) {
     body,
     arms,
     legs,
+    tails,
     desk,
     high,
     hand: size,

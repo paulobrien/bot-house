@@ -73,7 +73,8 @@ export function proofSheet(renderer, character, environment, { cell = 420 } = {}
     [name, round, { near, show = 'normal', when = 'idle', arms, swing, sit, lie } = {}],
   ] of VIEWS.entries()) {
     fig.show(show)
-    for (const { when: times, object } of fig.items) object.visible = times.includes(when)
+    for (const { when: times, object, tail } of fig.items)
+      object.visible = times.includes(when) && !(lie && tail && !tail.fitsBed)
     const holding = Boolean(fig.held && fig.heldWhen.includes(when))
     if (fig.held) fig.held.visible = holding
     lap.visible = Boolean(sit)
@@ -83,6 +84,7 @@ export function proofSheet(renderer, character, environment, { cell = 420 } = {}
     fig.arms[0].swing(left, swing ?? forward, 0.1)
     fig.arms[1].swing(right, swing ? -swing : forward, 0.1)
     if (sit) for (const [k, a] of fig.arms.entries()) a.reach(onKeys(point, k ? 1 : -1, fig))
+    for (const tail of fig.tails) tail.pose({ edge: sit ? 1 : 0, lying: lie ? 1 : 0 })
     fig.tuck(sit || lie || holding ? 1 : 0)
     for (const leg of fig.legs) {
       leg.position.y = fig.hip

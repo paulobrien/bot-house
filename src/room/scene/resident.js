@@ -8,6 +8,7 @@ import { laptop, onKeys, onLap } from './laptop.js'
 import { CHAIR, HIPS, PLACES, gentle, poseAt } from './places.js'
 import { makeProps } from './props.js'
 import { bunch } from './shapes.js'
+import { makeSwing } from './tails.js'
 import { route } from './walks.js'
 
 /** Places to stroll to, and which way to face there. */
@@ -49,6 +50,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
   let fig
   let lap
   const props = makeProps()
+  const swing = makeSwing()
 
   function wear(next) {
     // Built first, so that a character that cannot be made leaves the old one in place.
@@ -537,6 +539,30 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
       fig.legs[i].rotation.x = -bend
     }
 
+    const seated = k ? Math.min(1, k.bend / 1.42) : 0
+    const lying = at.place === 'sleep' && k ? k.legs : 0
+    swing(
+      fig.tails,
+      {
+        x: root.position.x,
+        y: root.position.y + pose.y,
+        z: root.position.z,
+        face: root.rotation.y,
+        lean: pose.lean + tip.rotation.x,
+        tilt: pose.tilt,
+        curl: {
+          armchair: at.place === 'work' || at.place === 'nap' ? seated : 0,
+          desk: at.place === 'desk' ? seated : 0,
+          edge: at.place === 'sleep' ? seated * (1 - lying) : 0,
+          lying,
+        },
+        wag: ['dance', 'wave'].includes(at.mode) || cheering < CHEER ? 1 : 0,
+        calm: k !== null,
+      },
+      now,
+      dt,
+    )
+
     const inBed = k && at.place === 'sleep'
     // The blanket is made up again behind someone who has left.
     at.edge = inBed
@@ -584,7 +610,8 @@ export function makeResident(look, { routine = () => 'walk', calm = false } = {}
     lap.scale.setScalar(Math.max(0.01, pose.lap))
     const as = at.place ?? (at.mode === 'settle' ? 'idle' : at.mode)
     const doing = MODES.includes(as) ? as : (DRESSED[as] ?? 'idle')
-    for (const { when, object } of fig.items) object.visible = when.includes(doing)
+    for (const { when, object, tail } of fig.items)
+      object.visible = when.includes(doing) && (!tail || tail.fitsBed || lying < 0.5)
     if (fig.held) {
       fig.held.visible = pose.hold > 0.02
       fig.held.scale.setScalar(Math.max(0.01, pose.hold))

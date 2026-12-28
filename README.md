@@ -111,7 +111,8 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 ## Known limits
 
 - Every character stands on two legs, so a cat or dog walks upright.
-- Very wide characters, and large tails, can poke out of the blanket in bed.
+- Very wide characters can poke out of the blanket in bed, and very thick tails are hidden there.
+- A tail bends only if its part has `tail` in its name. A file made before December 2026 may hide its tail when sitting. To see it, ask your assistant to remove `when` from the tail.
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
 - There is one room. The seasons are those of the northern half of the world, unless you choose one.

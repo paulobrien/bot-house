@@ -22,6 +22,14 @@ BotDeck shows real weather, tasks and what its agent is doing in the room. The r
 
 The character does more than that, but a file's `when` still has only the first six, so that old files work. At the desk and in a nap it wears what it has for `work`, and for anything it does standing up, what it has for `idle`.
 
+## Tails are found by name
+
+A tail bends if it is a `sweep` at the back of the body with "tail" in its name. A new setting would have been clearer, but files that people already have would not use it, and older copies of the room would refuse files that do.
+
+It is a chain of bones with a spring at the root, not real physics: it does not notice what it touches. So there is a fixed way for it to curl in the armchair, at the desk, on the edge of the bed and under the blanket.
+
+A file that hides its tail for `work` or `sleep` is still obeyed, because its owner may want that.
+
 ## It draws less when a device is slow
 
 There is no setting for quality. The room starts with less fur on a touch screen, and goes down a level after three seconds of slow frames. It does not go back up until the page is loaded again, so that it never switches back and forth. The picture sheet is always drawn in full.
