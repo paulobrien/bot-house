@@ -1,6 +1,6 @@
 import { HABITS } from './habits.js'
 import { CHAIR, PLACES } from './places.js'
-import { HIGH, KINDS } from './things.js'
+import { HIGH, KINDS, isFlat } from './things.js'
 
 // Where everything in a room is, and how to walk about in it. Nothing here draws.
 
@@ -120,7 +120,7 @@ export function frameOf(thing, { flip = false, shift = 0 } = {}) {
 
 function arrange(room) {
   const [w, d] = room.size
-  const solid = room.things.filter((t) => !t.wall && !t.on && !KINDS[t.is].flat && !(t.low > 1.25))
+  const solid = room.things.filter((t) => !t.wall && !t.on && !isFlat(t) && !(t.low > 1.25))
   for (const t of room.things) {
     if (!t.wall || !['made', 'cupboard'].includes(t.is) || t.size[1] < 0.15) continue
     const jut = jutOf(t)
@@ -206,6 +206,13 @@ function arrange(room) {
       if (far < least) [best, least] = [i, far]
     }
     return best
+  }
+  /** What is nearest to a point that cannot be got to, or nothing if that is a wall. */
+  const inWay = ([x, z], but) => {
+    let [found, least] = [null, 0.6]
+    for (const [k, edge] of edges.entries())
+      if (solid[k].id !== but?.id && edge(x, z) < least) [found, least] = [solid[k], edge(x, z)]
+    return found
   }
   const reach = (point) => gapAt(...point) >= 0.13 && step(point) >= 0
 
@@ -296,7 +303,7 @@ function arrange(room) {
     const { spare } = KINDS[thing.is]
     const now = uses.get(mode)
     if (!use) {
-      if (!spare) blocked.push({ mode, thing })
+      if (!spare) blocked.push({ mode, thing, by: inWay(options[0].start, thing) })
     } else if (!now || (KINDS[now.thing.is].spare && !spare))
       uses.set(mode, { mode, thing, ...use })
   }
@@ -411,6 +418,7 @@ function arrange(room) {
     chairs,
     doors,
     reach,
+    inWay,
     route,
     isClear,
     gapAt,

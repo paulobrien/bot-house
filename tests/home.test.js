@@ -221,6 +221,106 @@ test('refuses a colour or a wood that would make no difference', () => {
   assert.match(home([{ ...rug, pattern: 'rings' }]).problems.join(), /only for the "plain"/)
 })
 
+const box = (size, at, more) => ({ is: 'made', parts: [{ shape: 'box', size, at }], ...more })
+const drawers = { is: 'drawers', at: [3, 0.3] }
+for (const [what, things, message] of [
+  [
+    'something wide on a small table by the wall',
+    [
+      { is: 'table', wide: 0.4, deep: 0.4, at: [0.3, 3] },
+      box([3, 0.1, 0.1], [0, 0.05, 0], { on: 'table' }),
+    ],
+    /on the table goes .* through the wall/,
+  ],
+  [
+    'something far too wide for what it is on',
+    [
+      { is: 'stool', at: [3, 3] },
+      { is: 'tv', on: 'stool', wide: 1.6 },
+    ],
+    /sticks out .* over the edge of the stool/,
+  ],
+  [
+    'things in one place on the drawers',
+    [drawers, { is: 'vase', on: 'drawers' }, { is: 'table-lamp', on: 'drawers' }],
+    /the vase and the table-lamp are in the same place on the drawers/,
+  ],
+  [
+    'a plant that goes through the ceiling',
+    [
+      { is: 'fridge', high: 2, at: [3, 0.4] },
+      { is: 'plant', high: 1.5, on: 'fridge' },
+    ],
+    /goes up to 3.5 m/,
+  ],
+  ['something too tall', [box([1, 3, 1], [0, 3, 0], { at: [3, 3] })], /goes up to 4.5 m/],
+  ['something under the floor', [box([1, 1, 1], [0, -2, 0], { at: [3, 3] })], /below the floor/],
+  [
+    'a shelf inside a wardrobe',
+    [
+      { is: 'wardrobe', at: [3, 0.31] },
+      { is: 'shelf', wall: 'back', at: [3, 1.5] },
+    ],
+    /in the same place/,
+  ],
+  [
+    'both colours for all of the wood',
+    [{ ...drawers, colour: '#336699', wood: 'oak' }],
+    /leave out "colour" or "wood"/,
+  ],
+  [
+    'a colour for a door that is not there',
+    [{ is: 'door', wall: 'left', at: [3, 0], open: true, colour: '#336699' }],
+    /is open, so there is no door/,
+  ],
+])
+  test(`refuses ${what}`, () => assert.match(home(things).problems.join('\n'), message))
+
+test('takes a mat, plates round a vase, and a cloth that hangs over a table', () => {
+  const plate = (x) => ({ shape: 'round', size: [0.2, 0.02, 0.2], at: [x, 0.01, 0] })
+  const { problems } = home([
+    box([0.8, 0.02, 0.5], [0, 0.01, 0], { id: 'mat', at: [3, 1.6] }),
+    { is: 'table', at: [3, 3] },
+    { is: 'vase', on: 'table' },
+    { is: 'made', id: 'plates', on: 'table', parts: [plate(-0.4), plate(0.4)] },
+    box([0.2, 0.4, 0.02], [0.3, -0.2, 0.42], { id: 'cloth', on: 'table' }),
+  ])
+  assert.deepEqual(problems, [])
+})
+test('keeps two holes in a floor apart, and lets a round rug lie near one', () => {
+  const up = [stairs('L1', { id: 'a' }), stairs('L1', { id: 'b', at: [1.5, 1.45] })]
+  const down = up.map((each) => ({ ...each, to: 'L0' }))
+  assert.match(both(flat(0, up), flat(1, down)).problems.join(), /both go down/)
+  const rug = (more) =>
+    both(
+      flat(0, [stairs('L1'), { is: 'armchair', at: [3, 4] }]),
+      flat(1, [stairs('L0'), { is: 'rug', wide: 2, at: [3.6, 1.95], ...more }]),
+    ).problems
+  assert.deepEqual(rug(), [])
+  assert.match(rug({ square: true }).join(), /lies over the stairs/)
+})
+test('says once which level to change, and what is in the way', () => {
+  const { problems } = both(flat(0, [chair, stairs('L2')]), flat(2, [stairs('L0')]))
+  assert.equal(problems.filter((problem) => /one level/.test(problem)).length, 1)
+  assert.match(problems.join(), /give "L2" "level": 1/)
+  const lamp = { is: 'lamp', at: [3.4, 0.55] }
+  const blocked = both(flat(0, [stairs('L1'), lamp]), flat(1, [stairs('L0')])).problems
+  assert.match(blocked.join(), /blocked by the lamp/)
+})
+test('takes only numbers for a size', () => {
+  for (const size of [
+    ['5', '4'],
+    [[5], [4]],
+  ])
+    assert.match(
+      readHome({
+        format: HOME_FORMAT,
+        rooms: [{ name: 'A', size, things: [chair] }],
+      }).problems.join(),
+      /"size" has to be/,
+    )
+})
+
 test('hangs things on a wall, and stands small ones on a shelf', () => {
   const towel = {
     is: 'made',

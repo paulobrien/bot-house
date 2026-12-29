@@ -256,6 +256,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
   function live(next, door, now) {
     layout = next
     Object.assign(at, { place: null, then: null, path: [], s: 0, way: 1, edge: EDGE.made })
+    at.chair = CHAIR.x
     at.off = { x: 0, y: 0, z: 0, face: 0 }
     const from = door ? door.through.at(-1) : [layout.spots[0].x, layout.spots[0].z]
     root.position.set(from[0], door?.through.at(-1)[2] ?? 0, from[1])

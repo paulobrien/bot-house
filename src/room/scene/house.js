@@ -4,6 +4,8 @@ import { HIGH } from './things.js'
 /** From one floor to the one above it: the walls, and then the floor that lies on them. */
 const STOREY = HIGH + 0.31
 const WALL = 0.18
+/** The lowest floor is this thick. */
+const BASE = 0.4
 
 /**
  * Where each room is in the whole house: those on a level side by side, in the order of the file,
@@ -29,11 +31,11 @@ export function houseOf(rooms) {
     wide = Math.max(wide, long)
   }
   const [low, top] = [Math.min(...levels.keys()), Math.max(...levels.keys())]
-  const high = (top - low) * STOREY + HIGH
+  const high = (top - low) * STOREY + HIGH + BASE
   return {
     at,
     beside,
     size: [wide, high, deep],
-    middle: new THREE.Vector3(0, low * STOREY + high / 2, deep / 2),
+    middle: new THREE.Vector3(0, low * STOREY - BASE + high / 2, deep / 2),
   }
 }

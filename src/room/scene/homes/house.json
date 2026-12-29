@@ -27,7 +27,7 @@
         },
         { "is": "record-player", "on": "table" },
         { "is": "armchair", "at": [4.2, 2.6], "turn": -70 },
-        { "is": "plant", "at": [0.45, 3.95], "high": 1.1 },
+        { "is": "plant", "at": [0.57, 3.95], "high": 1.1 },
         { "is": "lamp", "at": [3.3, 0.4] }
       ]
     },

@@ -140,6 +140,10 @@ const WOODEN =
   'side-table fireplace stairs window door noticeboard clock picture mirror shelf'
 export const hasColour = (is) => TINTED.split(' ').includes(is)
 export const hasWood = (is) => WOODEN.split(' ').includes(is)
+/** All of what is wood in these is painted by a `colour`, so they have one or the other. */
+export const EITHER = ['bookcase', 'drawers', 'wardrobe', 'cupboard', 'cot']
+/** Whether it can be walked on, as a mat can that was made of shapes. */
+export const isFlat = (t) => Boolean(KINDS[t.is].flat) || (t.is === 'made' && t.size[2] <= 0.05)
 export const PAPERS = [
   'plain',
   'stripes',

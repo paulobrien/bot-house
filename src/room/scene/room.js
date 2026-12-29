@@ -287,6 +287,8 @@ export function makeRoom(
     stage.drawBlanket({ edge: EDGE.made, body: 0, legs: 0 }, 0)
     if (stage.has.cup) stage.has.cup.visible = true
     stage.rest()
+    stage.confetti.clear()
+    for (const puff of stage.has.steam ?? []) puff.visible = false
     for (const run of stage.has.run ?? []) run(now, { bathing: 0, washing: false })
     for (const { thing } of layout.doors)
       stage.has.doors?.find((door) => door.thing === thing)?.slide(0)
@@ -396,6 +398,22 @@ export function makeRoom(
     const seen = Math.tan((fov * Math.PI) / 360) * 2
     return Math.max((9.1 * big) / aspect, 7.8 * (0.25 + 0.75 * big)) / seen
   }
+  /** How far off it has to be to see every corner of the house, from ahead. */
+  function farFromHouse({ fov, aspect }) {
+    const half = Math.tan((fov * Math.PI) / 360)
+    const back = new THREE.Vector3().setFromSphericalCoords(1, AHEAD.up, AHEAD.round)
+    const right = new THREE.Vector3(0, 1, 0).cross(back).normalize()
+    const above = back.clone().cross(right)
+    const corner = new THREE.Vector3()
+    let far = 0
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? 0.5 : -0.5, i & 2 ? 0.5 : -0.5, i & 4 ? 0.5 : -0.5)
+      corner.multiply(corner.clone().fromArray(house.size)).multiplyScalar(1.07)
+      const across = Math.abs(corner.dot(right)) / (half * aspect)
+      far = Math.max(far, corner.dot(back) + Math.max(across, Math.abs(corner.dot(above)) / half))
+    }
+    return far
+  }
   function size() {
     const { clientWidth: w, clientHeight: h } = holder
     if (!w || !h) return false
@@ -403,13 +421,7 @@ export function makeRoom(
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     const seen = Math.tan((camera.fov * Math.PI) / 360) * 2
-    if (whole) {
-      const [wide, high, deep] = house.size
-      reach =
-        (Math.max((wide + deep * 0.26 + 0.5) / camera.aspect, high + deep * 0.3 + 0.8) / seen +
-          deep / 2) *
-        nearHouse
-    }
+    if (whole) reach = farFromHouse(camera) * nearHouse
     // From far off, what is close to the camera is not worth the finer steps.
     camera.near = whole ? 1 : 0.1
     camera.far = whole ? 300 : 80
@@ -1023,7 +1035,8 @@ export function makeRoom(
       c.fillText(one.name, x + 16, y + 28)
     }
     size()
-    // The next drawing puts this room's light and curtains back.
+    // The next drawing puts this room's light and curtains back, and those that follow the others'.
+    for (const one of rooms) one.stale = 2.5
     stage.light(time, 1, { lamp })
     stage.curtains(closed, 1)
     if (!playing) still()

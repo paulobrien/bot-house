@@ -24,12 +24,11 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
   const made = new Map()
   /** Plain colours are shared, so that things of the same colour can be drawn together. */
   const mat = (options) => {
+    const make = () => new THREE.MeshStandardMaterial({ roughness: 0.8, ...options })
+    // Writing out one with a picture would write out all of the picture.
+    if (options.map) return make()
     const known = JSON.stringify(options)
-    if (options.map || !made.has(known)) {
-      const material = new THREE.MeshStandardMaterial({ roughness: 0.8, ...options })
-      if (options.map) return material
-      made.set(known, material)
-    }
+    if (!made.has(known)) made.set(known, make())
     return made.get(known)
   }
   const add = (
@@ -342,18 +341,25 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
   }
   const drapes = []
   for (const { wall, colour, left, right, low, high } of pairs) {
-    const { object, far } = sides[wall]
+    const { object, far, long: most } = sides[wall]
     const [middle, wide] = [(left + right) / 2, right - left]
     const top = Math.min(H - 0.1, high + 0.215)
     const long = Math.min(top - 0.02, high - low + 0.41)
-    add(rod(0.018, wide + 0.85), brass, [middle, top, -far + 0.13], object, {
+    // How far it goes past the window on each side, which is less near the end of a wall
+    const out = [-1, 1].map((side) =>
+      Math.max(0.02, Math.min(0.43, most / 2 - side * middle - wide / 2 - 0.05)),
+    )
+    const across = wide + out[0] + out[1] - 0.01
+    add(rod(0.018, across), brass, [middle + (out[1] - out[0]) / 2, top, -far + 0.13], object, {
       turn: [0, 0, Math.PI / 2],
     })
-    const both = [-1, 1].map((side) => {
+    const both = [-1, 1].map((side, i) => {
+      const past = out[i]
+      const small = Math.min(1, (past + 0.17) / 0.6)
       add(
         new THREE.SphereGeometry(0.038, 20, 14),
         brass,
-        [middle + side * (wide / 2 + 0.44), top, -far + 0.13],
+        [middle + side * (wide / 2 + past + 0.01), top, -far + 0.13],
         object,
       )
       const cloth = new THREE.PlaneGeometry(0.5, long, 60, 14)
@@ -368,10 +374,10 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
       const drape = add(
         cloth,
         mat({ map: P.weave(colour, [5, 14]), side: THREE.DoubleSide, roughness: 1 }),
-        [middle + side * (wide / 2 + 0.18), top - 0.01 - long / 2, -far + 0.13],
+        [middle + side * (wide / 2 + past - 0.25), top - 0.01 - long / 2, -far + 0.13],
         object,
       )
-      drapes.push({ drape, side, middle, wide })
+      drapes.push({ drape, side, middle, wide, past, small })
       return drape
     })
     touch('curtains', both)
@@ -384,10 +390,10 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
       cloth.scale.y = 0.2 + drawn * 0.8
       bar.position.y = top - high * cloth.scale.y
     }
-    for (const { drape, side, middle, wide } of drapes) {
+    for (const { drape, side, middle, wide, past, small } of drapes) {
       // The outer edge stays where it is.
-      drape.scale.x = 1 + (drawn * 1.85 * wide) / 1.9
-      drape.position.x = middle + side * (wide / 2 + 0.43 - 0.25 * drape.scale.x)
+      drape.scale.x = small + (drawn * 1.85 * wide) / 1.9
+      drape.position.x = middle + side * (wide / 2 + past - 0.25 * drape.scale.x)
     }
   }
 
@@ -965,11 +971,12 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
   }
   /** The brightest lamp in the room is the one that lights it. */
   const lit = { at: null, best: -1 }
-  function glowAt(t, up, strong = false, power = strong ? 1 : 0.6, out = 0.13) {
+  function glowAt(t, up, strong = false, power = strong ? 1 : 0.6, out = 0.13, fire = null) {
     const score = strong ? 2 : 1
     if (score <= lit.best) return
     lit.best = score
     lit.power = power
+    lit.fire = fire
     // A little towards the middle, so that it is not inside its own stand.
     const inwards = new THREE.Vector3(-t.x, 0, -t.z).normalize().multiplyScalar(out)
     lit.at = new THREE.Vector3(t.x + inwards.x, (t.y ?? 0) + up, t.z + inwards.z)
@@ -1224,6 +1231,7 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
     }
     // With no lamp there is still a little light in the evening.
     if (!lit.at) to.glow *= 0.45
+    else if (lit.fire && !lit.fire.visible) to.glow *= 0.2
     else to.glow *= lit.power
     if (!has.lights) to.fairy *= 0.25
     to.glow *= dim

@@ -3,6 +3,7 @@ import usual from './homes/usual.json' with { type: 'json' }
 import { halves, hits, jutOf, layoutOf, overlap, turnBy } from './plan.js'
 import {
   DOOR,
+  EITHER,
   FLOORS,
   HIGH,
   KINDS,
@@ -13,6 +14,7 @@ import {
   WOODS,
   hasColour,
   hasWood,
+  isFlat,
 } from './things.js'
 
 // Reads a file of rooms. It is plain data, and nothing in it is ever run. As for a character, every
@@ -117,9 +119,10 @@ export function readHome(file) {
           `${room.name}: a door goes to "${to}", which is on another level. Use stairs, or give both the same "level".`,
         )
       if (is !== 'stairs') continue
-      if (Math.abs(up) !== 1)
+      // Once for the two of them, from the lower one
+      if (Math.abs(up) !== 1 && (up > 0 || (!up && rooms.indexOf(room) < rooms.indexOf(other))))
         bad(
-          `${room.name}: the stairs go to "${to}", which has to be one level up or down. Give the room upstairs "level": ${room.level + 1}.`,
+          `${room.name}: the stairs go to "${to}", which has to be one level up or down. If that is upstairs, give "${to}" "level": ${room.level + 1}.`,
         )
       // Going down is a hole in the floor with a rail round it.
       if (up < 0) Object.assign(thing, { down: true, size: [...thing.size.slice(0, 2), 0.8] })
@@ -212,8 +215,12 @@ function readRoom(file, index, bad) {
   if (file.size !== undefined) {
     const { size } = file
     const [least, most] = HOME_LIMITS.size
-    if (Array.isArray(size) && size.length === 2 && size.every((n) => n >= least && n <= most))
-      room.size = size.map(Number)
+    if (
+      Array.isArray(size) &&
+      size.length === 2 &&
+      size.every((n) => isNumber(n) && n >= least && n <= most)
+    )
+      room.size = [...size]
     else say(`"size" has to be [wide, deep], each from ${least} to ${most} metres.`)
   }
   if (file.level !== undefined) {
@@ -290,6 +297,8 @@ function readRoom(file, index, bad) {
     else if (it.wood === undefined || WOODS.includes(it.wood) || isColour(it.wood))
       thing.wood = it.wood
     else say(`"wood" of ${who} has to be ${WOODS.join(', ')} or a colour, not ${text(it.wood)}.`)
+    if (thing.colour && thing.wood && EITHER.includes(it.is))
+      say(`"colour" of ${who} paints all of its wood, so leave out "colour" or "wood".`)
     switch (it.is) {
       case 'rug':
         thing.pattern = choice(
@@ -343,6 +352,8 @@ function readRoom(file, index, bad) {
         break
       case 'door':
         thing.open = flag(it.open, `"open" of ${who}`)
+        if (thing.open && thing.colour)
+          say(`${who} is open, so there is no door for a "colour". Its frame is "wood".`)
       // falls through
       case 'stairs':
         if (isName(it.to)) thing.to = it.to.trim()
@@ -479,12 +490,48 @@ function hangParts(thing, up) {
   thing.behind = most(2, -1)
   thing.mid = up + (top + low) / 2
 }
+/** The outlines of something small that stands on another, each with how high it starts and ends. */
+function outlines(t) {
+  if (t.is !== 'made') {
+    // The pot of a plant, as its leaves can go round what is beside it
+    const [w, d] = t.is === 'plant' ? [t.size[2] * 0.27, t.size[2] * 0.27] : t.size
+    return [
+      { is: t.is, x: t.x, z: t.z, angle: t.angle, size: [w, d], low: t.y, high: t.y + t.size[2] },
+    ]
+  }
+  return farOf(t).map(({ at, by }) => {
+    const [x, z] = turnBy([at[0], at[2]], t.angle)
+    return {
+      is: 'made',
+      x: t.x + x,
+      z: t.z + z,
+      angle: t.angle,
+      size: [by[0] * 2, by[2] * 2],
+      low: t.y + at[1] - by[1],
+      high: t.y + at[1] + by[1],
+    }
+  })
+}
+/** Whether a rug that may be round goes over something. */
+function covers(rug, t) {
+  if (overlap(rug, t) <= 0.05) return false
+  if (rug.is !== 'rug' || rug.square) return true
+  const [w, d] = t.size
+  for (let i = 0; i <= 16; i++)
+    for (let j = 0; j <= 16; j++) {
+      const [x, z] = turnBy([(i / 16 - 0.5) * w, (j / 16 - 0.5) * d], t.angle)
+      const [dx, dz] = turnBy([t.x + x - rug.x, t.z + z - rug.z], -rug.angle)
+      if (Math.hypot(dx / (rug.size[0] / 2), dz / (rug.size[1] / 2)) < 0.97) return true
+    }
+  return false
+}
 /** Its size is that of its parts, so that nobody walks through them. */
 function measureParts(thing) {
   const far = farOf(thing)
   const reach = (k) => Math.max(0.05, ...far.map(({ at, by }) => Math.abs(at[k]) + by[k]))
   const top = Math.max(0.05, ...far.map(({ at, by }) => at[1] + by[1]))
   thing.size = [reach(0) * 2, reach(2) * 2, top]
+  thing.under = Math.min(...far.map(({ at, by }) => at[1] - by[1]))
   thing.low = Math.max(0, Math.min(3, ...far.map(({ at, by }) => at[1] - by[1])))
 }
 
@@ -498,7 +545,7 @@ const DOES = {
   water: 'water it',
   read: 'reach the books',
   sip: 'reach the mug',
-  stroke: 'reach the cat',
+  stroke: 'stroke it',
   cook: 'stand at it',
   loo: 'sit on it',
   bathe: 'get into it',
@@ -513,12 +560,14 @@ const clearFor = (mode, thing) => {
   return 'Leave about 0.8 m clear beside it.'
 }
 
+const blocker = (thing) => (thing ? ` by the ${thing.id}` : '')
+
 /** Whether everything fits, and somebody can get to it. */
 function check(room, bad, note, full) {
   const [w, d] = room.size
   const say = (text) => bad(`${room.name}: ${text}`)
   const lying = room.things.filter((t) => !t.wall && !t.on)
-  const floor = lying.filter((t) => !KINDS[t.is].flat)
+  const floor = lying.filter((t) => !isFlat(t))
   for (const t of lying) {
     const [across, along] = halves(t)
     const over = [
@@ -539,8 +588,65 @@ function check(room, bad, note, full) {
         say(`the ${a.id} and the ${b.id} are ${round(deep)} m into each other. Move them apart.`)
     }
   })
-  for (const rug of lying.filter((t) => t.is === 'rug'))
-    if (floor.some((t) => t.down && overlap(rug, t) > 0.05))
+  const small = room.things.filter((t) => t.on)
+  for (const t of [...lying, ...small]) {
+    if (t.y + t.size[2] > HIGH + 0.01 && t.is !== 'pendant')
+      say(`the ${t.id} goes up to ${round(t.y + t.size[2])} m, and the walls are ${HIGH} m high.`)
+    if (t.under !== undefined && t.y + t.under < -0.03)
+      say(
+        `the ${t.id} goes ${round(-t.y - t.under)} m below the floor. The second number of "at" of a part is how high its middle is.`,
+      )
+  }
+  const shapes = small.map(outlines)
+  for (const [i, t] of small.entries()) {
+    const wall = t.on.wall
+    for (const [side, gap] of [
+      ['left', (o) => o.x - halves(o)[0] + w / 2],
+      ['back', (o) => o.z - halves(o)[1] + d / 2],
+      ['right', (o) => w / 2 - o.x - halves(o)[0]],
+      ['front', (o) => d / 2 - o.z - halves(o)[1]],
+    ]) {
+      const least = Math.min(...shapes[i].map(gap))
+      // Whatever is on a shelf may touch the wall that it is on.
+      if (least < (side === wall ? -0.08 : -0.04))
+        say(
+          `the ${t.id} on the ${t.on.id} goes ${round(-least)} m through the wall or out of the room at the ${side}. Move or turn it.`,
+        )
+    }
+    const over = Math.max(
+      ...shapes[i].map((o) => {
+        const [dx, dz] = turnBy([o.x - t.on.x, o.z - t.on.z], -t.on.angle)
+        const [a, b] = halves({ ...o, angle: o.angle - t.on.angle })
+        return Math.max(Math.abs(dx) + a - t.on.size[0] / 2, Math.abs(dz) + b - t.on.size[1] / 2)
+      }),
+    )
+    if (over > 0.3)
+      say(
+        `the ${t.id} sticks out ${round(over)} m over the edge of the ${t.on.id}. Make it smaller.`,
+      )
+    for (const [k, other] of small.entries()) {
+      if (k <= i || other.on !== t.on) continue
+      const deep = Math.max(
+        0,
+        ...shapes[i].flatMap((a) =>
+          shapes[k].map((b) =>
+            a.low < b.high - 0.02 && b.low < a.high - 0.02 ? overlap(a, b) : 0,
+          ),
+        ),
+      )
+      if (deep > 0.05)
+        say(
+          `the ${t.id} and the ${other.id} are in the same place on the ${t.on.id}. Give each an "at", measured from its middle.`,
+        )
+    }
+  }
+  const holes = floor.filter((t) => t.down)
+  for (const [i, a] of holes.entries())
+    for (const b of holes.slice(i + 1))
+      if (overlap({ ...a, size: a.size.map((n) => n + 0.1) }, b) > 0)
+        say(`the ${a.id} and the ${b.id} both go down. Leave 0.1 m of floor between their holes.`)
+  for (const rug of lying.filter((t) => isFlat(t) && t.is !== 'pendant'))
+    if (holes.some((t) => covers(rug, t)))
       say(`the ${rug.id} lies over the stairs, which are a hole in the floor. Move it off them.`)
   const hung = room.things.filter((t) => t.wall)
   for (const [i, a] of hung.entries()) {
@@ -554,12 +660,16 @@ function check(room, bad, note, full) {
       say(
         `the ${a.id} goes ${round(a.behind)} m into the wall. On a wall, the last number of "at" of a part is how far out it is.`,
       )
-    if (a.is === 'made' || a.is === 'cupboard') {
+    if (['made', 'cupboard', 'shelf', 'tv'].includes(a.is)) {
       const jut = jutOf(a)
       if (a.size[1] > 1)
         say(`the ${a.id} sticks out ${round(a.size[1])} m from the wall. The most is 1.`)
       for (const t of floor)
-        if (jut.low < t.size[2] - 0.02 && jut.high > (t.low ?? 0) + 0.02 && hits(jut, t) > 0.08)
+        if (
+          jut.low < t.size[2] - 0.02 &&
+          jut.high > (t.low ?? 0) + 0.02 &&
+          hits(jut, t) > (a.is === 'tv' ? 0.03 : 0.08)
+        )
           say(`the ${a.id} on the wall and the ${t.id} are in the same place. Move one of them.`)
     }
     for (const b of hung.slice(i + 1)) {
@@ -572,12 +682,27 @@ function check(room, bad, note, full) {
         say(`the ${a.id} and the ${b.id} are in the same place on the wall.`)
     }
     for (const t of floor) {
-      if (!['window', 'picture', 'mirror', 'noticeboard', 'clock', 'shelf'].includes(a.is)) continue
+      if (
+        !['window', 'picture', 'mirror', 'noticeboard', 'clock', 'shelf', 'tv', 'door'].includes(
+          a.is,
+        )
+      )
+        continue
       const behind = { x: a.x, z: a.z, angle: a.angle, size: [a.size[0], 0.7] }
       if (t.size[2] > a.y - a.size[2] / 2 + 0.25 && overlap(behind, t) > 0.15 && t.is !== 'desk')
         note(`${room.name}: the ${t.id} stands in front of the ${a.id}.`)
     }
   }
+  for (const pane of hung.filter((t) => t.curtains))
+    for (const t of hung) {
+      if (t.wall !== pane.wall || t === pane || ['window', 'lights', 'radiator'].includes(t.is))
+        continue
+      const across = Math.abs(t.along - pane.along) - (t.size[0] + pane.size[0]) / 2
+      if (across < 0.35 && Math.abs((t.mid ?? t.y) - pane.y) < (t.size[2] + pane.size[2]) / 2)
+        note(
+          `${room.name}: the curtains of the ${pane.id} hang over part of the ${t.id}. They need 0.45 m at each side.`,
+        )
+    }
   if (room.things.filter((t) => t.is === 'window').length > HOME_LIMITS.windows)
     say(`has too many windows. The most is ${HOME_LIMITS.windows}. Keep the largest.`)
   for (const t of floor)
@@ -591,12 +716,14 @@ function check(room, bad, note, full) {
   for (const { to, before, thing } of layout.doors)
     if (!layout.reach(before))
       say(
-        `something is in the way of the ${thing.is} to "${to}". Keep 0.7 m clear in front of ${thing.is === 'door' ? 'it' : 'them'}.`,
+        `the way to the ${thing.is} to "${to}" is blocked${blocker(layout.inWay(before, thing))}. Keep 0.7 m clear in front of ${thing.is === 'door' ? 'it' : 'them'}.`,
       )
   const told = new Set()
-  for (const { thing, mode } of layout.blocked) {
+  for (const { thing, mode, by } of layout.blocked) {
     if (told.has(thing)) continue
     told.add(thing)
-    say(`it cannot ${DOES[mode]} (${thing.id}). ${clearFor(mode, thing)}`)
+    say(
+      `it cannot ${DOES[mode]} (${thing.id})${by ? `, because of the ${by.id}` : ''}. ${clearFor(mode, thing)}`,
+    )
   }
 }

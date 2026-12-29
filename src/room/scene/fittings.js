@@ -409,7 +409,7 @@ export function addFittings(make, o) {
         })
       })
       has.fires = [...(has.fires ?? []), flames]
-      if (t.lit) glowAt(t, 0.5, false, 0.55, d / 2 + 0.3)
+      glowAt(t, 0.5, false, 0.55, d / 2 + 0.3, flames)
       touch('fire', it, 0)
     },
     'bunk-bed'(t, it) {

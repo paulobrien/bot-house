@@ -321,6 +321,10 @@ export function makeConfetti() {
       }
       shape.attributes.position.needsUpdate = true
     },
+    clear() {
+      age = Infinity
+      object.visible = false
+    },
     update(now, dt) {
       age += dt
       object.visible = age < 4
