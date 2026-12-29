@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { PLANT } from './habits.js'
 import { paint } from './paint.js'
 import { bunch, spot, tube, turned } from './shapes.js'
 
@@ -124,10 +123,19 @@ function note() {
   return bunch(spot(box(0.25, 0.172, 0.01), paper, [0, 0.1, 0.035], [0, 0, -0.08]))
 }
 
+/** A wooden spoon, for the pan. */
+function spoon() {
+  const wood = plain('#c08a52')
+  return bunch(
+    spot(new THREE.CylinderGeometry(0.009, 0.009, 0.3, 14), wood, [0, -0.05, 0.05], [-0.5, 0, 0]),
+    spot(new THREE.SphereGeometry(0.03, 16, 12).scale(1, 0.5, 1.3), wood, [0, -0.18, 0.12]),
+  )
+}
+
 /** Things to carry, each put where the hands are. Only what is in use is shown. */
 export function makeProps() {
   const water = wateringCan()
-  const all = { water: water.object, read: openBook(), sip: mug(), note: note() }
+  const all = { water: water.object, read: openBook(), sip: mug(), note: note(), cook: spoon() }
   const amounts = Object.fromEntries(Object.keys(all).map((name) => [name, 0]))
   const object = bunch(...Object.values(all))
   const middle = new THREE.Vector3()
@@ -136,7 +144,7 @@ export function makeProps() {
   return {
     object,
     /** `inUse` is the name of one or null, `pour` is how far the can is tipped, and `hands` are points. */
-    update(inUse, hands, { pour = 0, tip = 0 }, now, dt) {
+    update(inUse, hands, { pour = 0, tip = 0, plant = null }, now, dt) {
       for (const [name, it] of Object.entries(all)) {
         const amount = (amounts[name] +=
           ((name === inUse ? 1 : 0) - amounts[name]) * (1 - Math.exp(-dt * 9)))
@@ -151,18 +159,18 @@ export function makeProps() {
       all.sip.position.y += 0.02
       all.sip.rotation.x = -tip
       water.can.rotation.x = pour * 0.75
-      const pouring = pour > 0.6 && amounts.water > 0.9
+      const pouring = plant && pour > 0.6 && amounts.water > 0.9
       for (const drop of water.drops) drop.visible = pouring
       if (!pouring) return
       // From the spout to the soil, wherever this character's hand is.
       water.can.updateWorldMatrix(true, false)
       water.can.localToWorld(spout.set(0, -0.01, 0.2))
-      const far = Math.hypot(spout.x - PLANT.x, spout.z - PLANT.z)
-      const near = Math.min(1, (PLANT.reach * 0.5) / far)
+      const far = Math.hypot(spout.x - plant.x, spout.z - plant.z)
+      const near = Math.min(1, (plant.reach * 0.5) / far)
       soil.set(
-        PLANT.x + (spout.x - PLANT.x) * near,
-        PLANT.soil,
-        PLANT.z + (spout.z - PLANT.z) * near,
+        plant.x + (spout.x - plant.x) * near,
+        plant.soil,
+        plant.z + (spout.z - plant.z) * near,
       )
       for (const [i, drop] of water.drops.entries()) {
         const p = (now * 1.6 + i / water.drops.length) % 1

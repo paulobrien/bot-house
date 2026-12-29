@@ -26,6 +26,10 @@
         <button id="play" type="button"></button>
         <button id="character" type="button" aria-haspopup="dialog">Character</button>
         <button id="room" type="button" aria-haspopup="dialog">Room</button>
+        <label id="where-set" hidden>
+          <span class="only-read">Which room</span>
+          <select id="where"></select>
+        </label>
       </div>
       <div class="set" role="group" aria-label="What it does">
         <button type="button" data-doing="routine">Auto</button>
@@ -84,7 +88,7 @@
           </span>
         </li>
       </ol>
-      <div id="result" role="status" hidden>
+      <div id="result" class="result" role="status" hidden>
         <p id="result-title"></p>
         <ul id="result-list"></ul>
         <button id="copy-result" type="button" class="plain">Copy this for your assistant</button>
@@ -95,8 +99,8 @@
       </div>
       <p>
         <small>
-          Your character and choices are kept in this browser only, and never sent anywhere. Save
-          the character to use it on another device. The room is also a widget in
+          Your character, rooms and choices are kept in this browser only, and never sent anywhere.
+          Save the character to use it on another device. The room is also a widget in
           <a href="https://github.com/paulobrien/pobdeck">BotDeck</a>, which is open source. It uses
           <a href="/notices.md">other people's work</a>. It is not made or supported by Meta.
         </small>
@@ -107,8 +111,12 @@
         <h2 id="room-title">The room</h2>
         <button id="room-shut" type="button" class="plain">Close</button>
       </header>
+      <p id="own-rooms" hidden>These are your own rooms, so their colours come from your file.</p>
+      <div class="row">
+        <button id="rooms" type="button" class="main" aria-haspopup="dialog">Your own rooms</button>
+      </div>
       <div class="choices">
-        <label>
+        <label data-usual>
           <span>Walls</span>
           <select data-choice="walls">
             <option value="sage">Sage</option>
@@ -118,7 +126,7 @@
             <option value="plum">Plum</option>
           </select>
         </label>
-        <label>
+        <label data-usual>
           <span>Rug</span>
           <select data-choice="rug">
             <option value="rings">Rings</option>
@@ -127,7 +135,7 @@
             <option value="stars">Stars</option>
           </select>
         </label>
-        <label>
+        <label data-usual>
           <span>Picture</span>
           <select data-choice="poster">
             <option value="sunset">Sunset</option>
@@ -136,7 +144,7 @@
             <option value="flowers">Flowers</option>
           </select>
         </label>
-        <label>
+        <label data-usual>
           <span>Pet</span>
           <select data-choice="pet">
             <option value="cat">A cat</option>
@@ -166,6 +174,63 @@
       <p>
         <small>You can also click these in the room.</small>
       </p>
+    </dialog>
+    <dialog id="rooms-panel" aria-labelledby="rooms-title">
+      <header>
+        <h2 id="rooms-title">Your own rooms</h2>
+        <button id="rooms-shut" type="button" class="plain">Close</button>
+      </header>
+      <p>
+        Your assistant can make a likeness of your real rooms from photos, or make some up. With
+        doors between them, your character goes from one to another.
+      </p>
+      <ol>
+        <li>
+          Copy the prompt and send it to your AI assistant with one to three photos of a room. One
+          that shows a corner is best.
+          <span class="row">
+            <button id="rooms-copy" type="button" class="main">Copy the prompt</button>
+            <button id="rooms-copy-all" type="button" class="plain">
+              Copy it with the directions
+            </button>
+          </span>
+          <small>
+            Use the second if your assistant cannot open links. This page never sees your photos.
+          </small>
+        </li>
+        <li>
+          Open the file it makes, or paste the text here.
+          <span class="row">
+            <button id="rooms-open" type="button" class="main">Open a file</button>
+          </span>
+          <textarea
+            id="rooms-paste"
+            rows="3"
+            aria-label="Paste a rooms file"
+            placeholder='{ "format": …'
+          ></textarea>
+        </li>
+        <li>
+          Send it a picture, so that it can see how the rooms came out and improve them.
+          <span class="row">
+            <button id="rooms-photo" type="button" class="plain">
+              Save a picture of the rooms
+            </button>
+          </span>
+        </li>
+      </ol>
+      <div id="rooms-result" class="result" role="status" hidden>
+        <p id="rooms-result-title"></p>
+        <ul id="rooms-result-list"></ul>
+        <button id="rooms-copy-result" type="button" class="plain">
+          Copy this for your assistant
+        </button>
+      </div>
+      <div class="row">
+        <button id="rooms-try" type="button" class="plain">Try a study and a kitchen</button>
+        <button id="rooms-save" type="button" class="plain">Save the rooms</button>
+        <button id="rooms-reset" type="button" class="plain">Go back to the usual room</button>
+      </div>
     </dialog>
     <input id="file" type="file" accept=".json,application/json" hidden />
     <script type="module" src="/src/main.js"></script>

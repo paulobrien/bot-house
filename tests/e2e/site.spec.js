@@ -1,3 +1,4 @@
+import { readFileSync, statSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
@@ -8,6 +9,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#loading')).toBeHidden()
 })
+
+async function openRooms(page) {
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  await page.getByRole('button', { name: 'Your own rooms' }).click()
+  return page.getByRole('dialog', { name: 'Your own rooms' })
+}
 
 test('has nothing seriously wrong for people who use assistive technology', async ({ page }) => {
   const serious = async () => {
@@ -21,6 +28,8 @@ test('has nothing seriously wrong for people who use assistive technology', asyn
   expect(await serious()).toEqual([])
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Room', exact: true }).click()
+  expect(await serious()).toEqual([])
+  await page.getByRole('button', { name: 'Your own rooms' }).click()
   expect(await serious()).toEqual([])
 })
 
@@ -137,7 +146,80 @@ test('gives assistants a prompt, the directions and the checker', async ({ page,
   const prompt = await page.evaluate(() => navigator.clipboard.readText())
   expect(prompt).toContain('/directions.md')
   expect(prompt).not.toContain('{directions}')
-  for (const file of ['/directions.md', '/check-character.mjs', '/notices.md']) {
-    expect((await request.get(file)).ok(), file).toBe(true)
+  await page.keyboard.press('Escape')
+  await openRooms(page)
+  await page.getByRole('button', { name: 'Copy it with the directions' }).click()
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  const rooms = await page.evaluate(() => navigator.clipboard.readText())
+  expect(rooms).toContain('# How to make a rooms file')
+  expect(rooms).not.toMatch(/\{(directions|things|check|compare)\}/)
+  const files = [
+    'directions.md',
+    'check-character.mjs',
+    'rooms.md',
+    'check-rooms.mjs',
+    'notices.md',
+  ]
+  for (const file of files) {
+    expect((await request.get(`/${file}`)).ok(), file).toBe(true)
   }
+})
+
+test('opens rooms, goes from one to another, keeps them, and goes back', async ({ page }) => {
+  await expect(page.getByLabel('Which room')).toBeHidden()
+  const panel = await openRooms(page)
+  await panel.getByRole('button', { name: 'Try a study and a kitchen' }).click()
+  await expect(panel.getByText('Study and Kitchen: ready.')).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await page.getByLabel('Which room').selectOption('Kitchen')
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  // The kitchen has a lamp and curtains, but no globe or cat.
+  await expect(page.getByRole('button', { name: 'Close the curtains' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Spin the globe' })).toBeHidden()
+  await expect(page.getByLabel('Walls')).toBeHidden()
+
+  await page.reload()
+  await expect(page.locator('#loading')).toBeHidden()
+  await expect(page.getByLabel('Which room')).toBeVisible()
+  const again = await openRooms(page)
+  await again.getByRole('button', { name: 'Go back to the usual room' }).click()
+  await expect(again.getByText('The usual room is back.')).toBeVisible()
+  await expect(page.locator('#where-set')).toBeHidden()
+})
+
+test('has it walk through the door to another room', async ({ page }) => {
+  const panel = await openRooms(page)
+  await panel.getByRole('button', { name: 'Try a study and a kitchen' }).click()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByLabel('Which room').selectOption('Kitchen')
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Spin the globe' })).toBeHidden({ timeout: 80_000 })
+})
+
+test('says what is wrong with a rooms file, and keeps the rooms it had', async ({ page }) => {
+  const panel = await openRooms(page)
+  await panel
+    .getByLabel('Paste a rooms file')
+    .fill(
+      '```json\n{ "format": "botdeck-home/1", "rooms": [{ "name": "A", "things": [{ "is": "bed", "at": [0, 0] }] }] }\n```',
+    )
+  await expect(panel.locator('#rooms-result')).toContainText('out of the room at the left')
+  await expect(page.locator('#where-set')).toBeHidden()
+  await expect(panel.getByRole('button', { name: 'Go back to the usual room' })).toBeHidden()
+})
+
+test('takes either kind of file in either place, and saves the rooms', async ({ page }) => {
+  await page.getByRole('button', { name: 'Character' }).click()
+  await page.locator('#file').setInputFiles('tests/homes/bedroom.json')
+  const panel = page.getByRole('dialog', { name: 'Your own rooms' })
+  await expect(panel).toContainText('Bedroom: ready.')
+  const saved = async (button) => {
+    const waiting = page.waitForEvent('download')
+    await panel.getByRole('button', { name: button }).click()
+    return (await waiting).path()
+  }
+  const file = JSON.parse(readFileSync(await saved('Save the rooms'), 'utf8'))
+  expect(file).toEqual(JSON.parse(readFileSync('tests/homes/bedroom.json', 'utf8')))
+  expect(statSync(await saved('Save a picture of the rooms')).size).toBeGreaterThan(100_000)
 })

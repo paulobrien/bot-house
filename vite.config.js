@@ -1,10 +1,23 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { build, defineConfig } from 'vite'
-import { directions } from './src/room/directions.js'
+import { directions, roomDirections } from './src/room/directions.js'
 
 const root = import.meta.dirname
 const read = (file) => readFileSync(path.join(root, file), 'utf8')
+
+/** Puts a program and all that it needs in one file, for people to download. */
+async function program(source) {
+  const { output } = await build({
+    root,
+    configFile: false,
+    logLevel: 'error',
+    publicDir: false,
+    ssr: { noExternal: true, target: 'node' },
+    build: { ssr: source, write: false, minify: true },
+  })
+  return output[0].code
+}
 
 /** Files made from the same code that draws the room, so that they are always right. */
 const files = {
@@ -16,17 +29,16 @@ const files = {
       compare:
         'Ask your owner to open the file in the room (**Character**, then **Open a file**) and send you the picture from **Save picture sheet**.',
     }),
-  '/check-character.mjs': async () => {
-    const { output } = await build({
-      root,
-      configFile: false,
-      logLevel: 'error',
-      publicDir: false,
-      ssr: { noExternal: true, target: 'node' },
-      build: { ssr: 'src/check.js', write: false, minify: true },
-    })
-    return output[0].code
-  },
+  '/check-character.mjs': () => program('src/check.js'),
+  '/rooms.md': () =>
+    roomDirections({
+      text: read('src/room/rooms.md'),
+      check:
+        'If you can run code, download `check-rooms.mjs` from the site that these directions came from and run `node check-rooms.mjs your-file.json`. Fix everything under "Fix these", and read everything under "Look at these". It also draws a plan of each room. If you cannot run code, the page says what is wrong when the file is opened.',
+      compare:
+        'Then ask your owner to open the file on the page (**Room**, **Your own rooms**, then **Open a file**) and send you the picture from **Save a picture of the rooms**.',
+    }),
+  '/check-rooms.mjs': () => program('src/check-rooms.js'),
   '/notices.md': () => read('THIRD_PARTY_NOTICES.md'),
 }
 
@@ -54,5 +66,5 @@ export default defineConfig({
   preview: { port: 4174, strictPort: true },
   worker: { format: 'es' },
   // Three.js is most of it, and nothing can be drawn without it.
-  build: { chunkSizeWarningLimit: 900 },
+  build: { chunkSizeWarningLimit: 1000 },
 })

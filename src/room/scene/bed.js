@@ -8,13 +8,13 @@ const near = (v) => Math.min(1, Math.max(0, v))
 /**
  * The blanket as a surface. `edge` is where its top is. `body` and `legs` say how much of each is under it, 0 to 1, and `high` how far the tummy sticks up.
  */
-export function blanketAt({ edge, body, legs, breath = 0, high = 0.53 }) {
+export function blanketAt({ edge, body, legs, breath = 0, high = 0.53, wide = WIDE, shift = 0 }) {
   const spare = near((edge - EDGE.made) / (EDGE.back - EDGE.made))
   return (u, t) => {
-    const x = (u - 0.5) * WIDE
+    const x = (u - 0.5) * wide
     const z = edge + t * (FOOT - edge)
-    const side = Math.min(1, (0.5 - Math.abs(u - 0.5)) / 0.045)
-    const over = Math.exp(-((x / 0.41) ** 8)) * near((0.88 - z) / 0.1)
+    const side = Math.min(1, (0.5 - Math.abs(u - 0.5)) / (0.045 * WIDE) / wide)
+    const over = Math.exp(-(((x - shift) / 0.41) ** 8)) * near((0.88 - z) / 0.1)
     const hips = near((z - 0.42) / 0.18)
     const lump = (high * (1 + breath * 0.025) * body * (1 - hips) + 0.37 * legs * hips) * over
     // What is not needed gathers in soft folds.

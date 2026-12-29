@@ -1,0 +1,31 @@
+{
+  "format": "botdeck-home/1",
+  "rooms": [
+    {
+      "name": "Study",
+      "size": [6, 6],
+      "walls": { "colour": "#a9bfae" },
+      "floor": { "kind": "boards" },
+      "things": [
+        { "is": "window", "wall": "back", "at": [3.25, 1.72] },
+        { "is": "cabinet", "at": [3.25, 0.34] },
+        { "is": "record-player", "on": "cabinet", "at": [-0.5, 0.02] },
+        { "is": "plant", "id": "small plant", "on": "cabinet", "at": [0.78, 0], "high": 0.49 },
+        { "is": "vase", "on": "cabinet", "at": [0.36, 0.05] },
+        { "is": "desk", "at": [0.44, 3.55], "turn": 90 },
+        { "is": "noticeboard", "wall": "left", "at": [3.55, 1.98] },
+        { "is": "bookcase", "at": [0.24, 1.25], "turn": 90 },
+        { "is": "armchair", "at": [5.05, 1.25], "turn": 20 },
+        { "is": "lamp", "at": [5.68, 0.38] },
+        { "is": "side-table", "at": [4.22, 1.08] },
+        { "is": "clock", "wall": "back", "at": [5.1, 2.3] },
+        { "is": "picture", "wall": "back", "at": [1.15, 1.95], "pattern": "sunset" },
+        { "is": "rug", "at": [3.6, 3.95], "pattern": "rings" },
+        { "is": "plant", "at": [0.62, 5.38], "high": 1.2 },
+        { "is": "bed", "at": [5.46, 4.36] },
+        { "is": "lights", "wall": "back", "at": [3, 2.94] },
+        { "is": "cat", "at": [2.68, 4.62] }
+      ]
+    }
+  ]
+}

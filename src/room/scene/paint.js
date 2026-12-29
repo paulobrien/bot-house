@@ -93,11 +93,15 @@ export const wood = (hue = 27, light = 42) =>
 export const plaster = (colour) =>
   paint(1024, 1024, (c, w, h) => {
     c.fillStyle = colour()
+    const pale = parseInt(colour().slice(1, 3), 16) > 0xd0
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < 260; i++) {
       const [x, y, r] = [random() * w, random() * h, 40 + random() * 120]
       const g = c.createRadialGradient(x, y, 0, x, y, r)
-      g.addColorStop(0, `rgba(${random() > 0.5 ? '255,255,255' : '40,50,40'},.03)`)
+      g.addColorStop(
+        0,
+        `rgba(${random() > 0.5 ? '255,255,255' : '40,50,40'},${pale ? 0.014 : 0.03})`,
+      )
       g.addColorStop(1, 'rgba(0,0,0,0)')
       c.fillStyle = g
       c.fillRect(x - r, y - r, r * 2, r * 2)
@@ -311,3 +315,103 @@ export const soft = () =>
     c.fillStyle = g
     c.fillRect(0, 0, w, w)
   })
+
+/** Floors other than the boards of the first room, or boards in another colour. */
+export const flooring = (kind, colour, [wide, deep]) => {
+  const across = 2048
+  const high = Math.round((across * deep) / wide)
+  const metre = across / wide
+  return paint(across, high, (c, w, h) => {
+    const base =
+      colour ??
+      {
+        boards: '#b98556',
+        herringbone: '#c08a52',
+        tiles: '#e6ddcc',
+        carpet: '#b9ab97',
+        plain: '#c9bda9',
+      }[kind]
+    c.fillStyle = base
+    c.fillRect(0, 0, w, h)
+    if (kind === 'boards') {
+      const tall = metre * 0.19
+      for (let y = 0; y < h; y += tall)
+        for (let x = -random() * 500; x < w;) {
+          const long = metre * (1.2 + random())
+          c.fillStyle = `rgba(${random() > 0.5 ? '255,240,220' : '40,20,5'},${random() * 0.13})`
+          c.fillRect(x, y, long, tall)
+          strands(c, x, y, long, tall, '50,28,10', 18)
+          c.fillStyle = 'rgba(40,22,10,.5)'
+          c.fillRect(x, y, 2.5, tall)
+          c.fillRect(x, y, long, 2.5)
+          x += long
+        }
+    } else if (kind === 'herringbone') {
+      const [long, thin] = [metre * 0.5, metre * 0.1]
+      const step = Math.SQRT2 * thin
+      const block = (x, y, turn) => {
+        c.save()
+        c.translate(x, y)
+        c.rotate(turn)
+        c.fillStyle = `rgba(${random() > 0.5 ? '255,240,220' : '40,20,5'},${0.02 + random() * 0.13})`
+        c.fillRect(0, 0, long, thin)
+        c.strokeStyle = 'rgba(40,22,10,.45)'
+        c.lineWidth = 2
+        c.strokeRect(0, 0, long, thin)
+        c.restore()
+      }
+      // Two leaning blocks make each row of a column, and the columns stand side by side.
+      const column = long * Math.SQRT2
+      for (let x = -column; x < w + column; x += column)
+        for (let y = -long; y < h + long; y += step) {
+          block(x, y + long / Math.SQRT2, -Math.PI / 4)
+          block(x + column / 2, y, Math.PI / 4)
+        }
+    } else if (kind === 'tiles') {
+      const each = metre * 0.5
+      for (let y = 0; y < h; y += each)
+        for (let x = 0; x < w; x += each) {
+          c.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '70,60,50'},${0.02 + random() * 0.09})`
+          c.fillRect(x, y, each, each)
+          c.strokeStyle = 'rgba(90,80,70,.4)'
+          c.lineWidth = 5
+          c.strokeRect(x, y, each, each)
+        }
+      grain(c, w, h, 0.05, 20000)
+    } else grain(c, w, h, kind === 'carpet' ? 0.2 : 0.05, kind === 'carpet' ? 90000 : 15000)
+  })
+}
+
+let puffs
+/** A soft white puff, for steam. */
+export const puff = () =>
+  (puffs ??= paint(64, 64, (c, w) => {
+    const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
+    g.addColorStop(0, 'rgba(255,255,255,.8)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    c.fillStyle = g
+    c.fillRect(0, 0, w, w)
+  }))
+
+export const PLAIN_PICTURES = {
+  plain: (colour) => (c, w, h) => {
+    c.fillStyle = '#f7eedb'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = colour ?? '#c96f4a'
+    c.fillRect(w * 0.13, h * 0.13, w * 0.74, h * 0.74)
+  },
+  blocks: (colour) => (c, w, h) => {
+    c.fillStyle = '#f7eedb'
+    c.fillRect(0, 0, w, h)
+    const tints = [colour ?? '#c96f4a', '#e3b65f', '#5f7f73', '#33524a']
+    for (const [i, [x, y, a, b]] of [
+      [0.12, 0.12, 0.42, 0.3],
+      [0.58, 0.12, 0.3, 0.5],
+      [0.12, 0.46, 0.42, 0.42],
+      [0.58, 0.66, 0.3, 0.22],
+    ].entries()) {
+      c.fillStyle = tints[i]
+      c.fillRect(w * x, h * y, w * a, h * b)
+    }
+  },
+}

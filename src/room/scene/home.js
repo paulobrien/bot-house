@@ -1,0 +1,426 @@
+import { WALLS } from './decor.js'
+import usual from './homes/usual.json' with { type: 'json' }
+import { corners, hits, layoutOf, overlap, turnBy } from './plan.js'
+import { DOOR, FLOORS, HIGH, KINDS, PATTERNS, PICTURES, SHAPES, UNTINTED, WOODS } from './things.js'
+
+// Reads a file of rooms. It is plain data, and nothing in it is ever run. As for a character, every
+// problem says what to change, because whoever wrote it may not be able to see the result.
+
+export const HOME_FORMAT = 'botdeck-home/1'
+export const HOME_LIMITS = { bytes: 50_000, rooms: 6, things: 60, parts: 40, partsInRoom: 300 }
+/** More than this is no help to whoever has to put it right. */
+const MOST_PROBLEMS = 30
+
+const RAD = Math.PI / 180
+const isColour = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v)
+const isName = (v) =>
+  typeof v === 'string' && v.trim() !== '' && /^[\p{L}\p{N} .,!?&+'’#/:()-]{1,40}$/u.test(v)
+const NAMED = '1 to 40 letters, numbers, spaces or simple punctuation'
+const round = (v) => Math.round(v * 100) / 100
+/** Something from the file, short enough to repeat in a message. */
+const text = (v) => {
+  const said = JSON.stringify(v) ?? 'nothing'
+  return said.length > 40 ? `${said.slice(0, 40)}…` : said
+}
+
+/**
+ * The room that everyone starts with, as a file. `decor` is what its owner has chosen from `DECOR`.
+ */
+export function usualHome({ walls = 'sage', rug = 'rings', poster = 'sunset', pet = 'cat' } = {}) {
+  const file = structuredClone(usual)
+  const [room] = file.rooms
+  room.walls.colour = WALLS[walls] ?? WALLS.sage
+  room.things = room.things.filter(({ is }) => is !== 'cat' || pet !== 'none')
+  for (const thing of room.things) {
+    if (thing.is === 'rug') thing.pattern = rug
+    if (thing.is === 'picture') thing.pattern = poster
+  }
+  return file
+}
+
+/**
+ * Reads a file of rooms. `home` is null if there is anything in `problems`. `notes` are worth a
+ * look, but nothing is wrong.
+ */
+export function readHome(file) {
+  const problems = []
+  const notes = []
+  const bad = (problem) => void (problems.length < MOST_PROBLEMS && problems.push(problem))
+  const note = (line) => void (notes.length < MOST_PROBLEMS && notes.push(line))
+  const refused = () => ({ home: null, problems, notes })
+  if (!isObject(file) || file.format !== HOME_FORMAT) {
+    bad(`The file has to start with "format": "${HOME_FORMAT}".`)
+    return refused()
+  }
+  if (JSON.stringify(file).length > HOME_LIMITS.bytes) {
+    bad(`The file is too long. The most is ${HOME_LIMITS.bytes} letters, without spaces.`)
+    return refused()
+  }
+  only(file, ['format', 'rooms'], 'the file', bad)
+  const given = Array.isArray(file.rooms) ? file.rooms : []
+  if (given.length < 1 || given.length > HOME_LIMITS.rooms) {
+    bad(`"rooms" has to be a list of 1 to ${HOME_LIMITS.rooms} rooms.`)
+    return refused()
+  }
+  const rooms = given.map((room, i) => readRoom(room, i, bad, note))
+  const names = rooms.map(({ name }) => name)
+  for (const [i, name] of names.entries())
+    if (names.indexOf(name) !== i) bad(`Two rooms are called "${name}". Give each its own name.`)
+  if (problems.length) return refused()
+
+  for (const room of rooms) {
+    for (const { to } of room.things) {
+      if (to === undefined) continue
+      const other = rooms.find(({ name }) => name === to && name !== room.name)
+      if (!other) bad(`${room.name}: a door goes to "${to}", which is not another room here.`)
+      else if (!other.things.some((thing) => thing.to === room.name))
+        bad(`${other.name}: needs a door back to "${room.name}".`)
+    }
+    check(room, bad, note)
+  }
+  const reached = new Set([names[0]])
+  for (const name of reached)
+    for (const { to } of rooms.find((room) => room.name === name)?.things ?? [])
+      if (to !== undefined) reached.add(to)
+  for (const name of names)
+    if (!reached.has(name)) bad(`${name}: no door leads here from "${names[0]}".`)
+  if (problems.length) return refused()
+
+  const uses = new Set(rooms.flatMap((room) => [...layoutOf(room).uses.keys()]))
+  if (!uses.has('desk') && !uses.has('work'))
+    bad(
+      'It has nowhere to work. Add a desk, an armchair, a sofa or a chair with room in front of it to one of the rooms.',
+    )
+  else if (!uses.has('desk')) note('There is no desk, so it works in a chair or on a sofa.')
+  if (!uses.has('sleep'))
+    note('There is no bed that it can get into, so it naps or works at night.')
+  return problems.length ? refused() : { home: { rooms }, problems, notes }
+}
+
+/** Says which settings there are none of, so that a slip in a name is not just ignored. */
+function only(object, names, what, bad) {
+  for (const key of Object.keys(object).slice(0, 100))
+    if (!names.includes(key))
+      bad(`${what} has ${text(key)}, which it cannot. It can have: ${names.join(', ')}.`)
+}
+
+/** What each kind of thing can have, beside what they all can. */
+const settingsOf = (is) => {
+  const { can = {}, wall, small, own } = KINDS[is]
+  return [
+    'is',
+    'id',
+    'at',
+    ...(wall ? ['wall'] : ['turn']),
+    ...(small ? ['on'] : []),
+    ...Object.keys(can),
+    ...(own ? ['parts'] : ['colour', 'wood']),
+    ...({
+      rug: ['pattern', 'square'],
+      picture: ['pattern'],
+      bed: ['sheets'],
+      table: ['round'],
+      counter: ['sink'],
+      window: ['curtains'],
+      door: ['to'],
+    }[is] ?? []),
+  ]
+}
+
+function readRoom(file, index, bad, note) {
+  const name = isName(file?.name) ? file.name.trim() : `Room ${index + 1}`
+  const say = (problem) => bad(`${name}: ${problem}`)
+  const room = { name, size: [6, 6], things: [] }
+  if (!isObject(file)) {
+    say('has to be an object.')
+    return room
+  }
+  if (!isName(file.name)) say(`needs a "name" of ${NAMED}.`)
+  only(file, ['name', 'size', 'walls', 'floor', 'things'], name, bad)
+  const tint = (value, usual, what) => {
+    if (value === undefined) return usual
+    if (isColour(value)) return value.toLowerCase()
+    say(`${what} has to be a colour such as "#a9bfae", not ${text(value)}.`)
+    return usual
+  }
+  const flag = (value, what) => {
+    if (value !== undefined && typeof value !== 'boolean') say(`${what} has to be true or false.`)
+    return value === true
+  }
+  const choice = (value, choices, usual, what) => {
+    if (value === undefined || choices.includes(value)) return value ?? usual
+    say(`${what} has to be one of ${choices.join(', ')}, not ${text(value)}.`)
+    return usual
+  }
+  if (file.size !== undefined) {
+    const { size } = file
+    if (Array.isArray(size) && size.length === 2 && size.every((n) => n >= 3.5 && n <= 7))
+      room.size = size.map(Number)
+    else say('"size" has to be [wide, deep], each from 3.5 to 7 metres.')
+  }
+  const part = (key, names) => {
+    if (file[key] === undefined) return {}
+    if (!isObject(file[key])) {
+      say(`"${key}" has to be an object with ${names.join(' and ')}.`)
+      return {}
+    }
+    only(file[key], names, `${name}: "${key}"`, bad)
+    return file[key]
+  }
+  const walls = part('walls', ['colour', 'left'])
+  const back = tint(walls.colour, WALLS.sage, '"colour" of the walls')
+  room.walls = { back, left: tint(walls.left, back, '"left" of the walls') }
+  const floor = part('floor', ['kind', 'colour'])
+  room.floor = {
+    kind: choice(floor.kind, FLOORS, 'boards', '"kind" of the floor'),
+    colour: tint(floor.colour, null, '"colour" of the floor'),
+  }
+
+  const things = Array.isArray(file.things) ? file.things : []
+  if (!Array.isArray(file.things)) say('needs "things", a list of what is in it.')
+  if (things.length > HOME_LIMITS.things)
+    say(`has ${things.length} things. The most is ${HOME_LIMITS.things}.`)
+  const ids = new Map()
+  let parts = 0
+  for (const [i, it] of things.slice(0, HOME_LIMITS.things).entries()) {
+    if (!isObject(it) || typeof it.is !== 'string' || !Object.hasOwn(KINDS, it.is)) {
+      say(`thing ${i + 1} has "is": ${text(it?.is)}. Choose from ${Object.keys(KINDS).join(', ')}.`)
+      continue
+    }
+    const kind = KINDS[it.is]
+    if (it.id !== undefined && !isName(it.id)) say(`"id" of thing ${i + 1} has to be ${NAMED}.`)
+    const id = isName(it.id) ? it.id : it.is
+    const who = `the ${id}`
+    only(it, settingsOf(it.is), `${name}: ${who}`, bad)
+    const size = [...kind.size]
+    for (const [k, side] of ['wide', 'deep', 'high'].entries()) {
+      const [least, most] = kind.can?.[side] ?? []
+      if (it[side] === undefined || least === undefined) continue
+      if (!isNumber(it[side]) || it[side] < least || it[side] > most)
+        say(`"${side}" of ${who} has to be from ${least} to ${most}, not ${text(it[side])}.`)
+      else size[k] = it[side]
+    }
+    if (it.is === 'rug' && it.deep === undefined) size[1] = size[0]
+    const thing = { is: it.is, id, size, turn: 0 }
+    if (it.turn !== undefined && !kind.wall) {
+      if (isNumber(it.turn) && Math.abs(it.turn) <= 360) thing.turn = it.turn
+      else say(`"turn" of ${who} has to be from -360 to 360 degrees.`)
+    }
+    if (it.colour !== undefined && UNTINTED.includes(it.is))
+      note(`${name}: "colour" makes no difference to ${who}.`)
+    thing.colour = tint(it.colour, null, `"colour" of ${who}`)
+    if (it.wood === undefined || WOODS.includes(it.wood) || isColour(it.wood)) thing.wood = it.wood
+    else say(`"wood" of ${who} has to be ${WOODS.join(', ')} or a colour, not ${text(it.wood)}.`)
+    switch (it.is) {
+      case 'rug':
+        thing.pattern = choice(it.pattern, PATTERNS, 'rings', `"pattern" of ${who}`)
+        thing.square = flag(it.square, `"square" of ${who}`)
+        break
+      case 'picture':
+        thing.pattern = choice(it.pattern, PICTURES, 'sunset', `"pattern" of ${who}`)
+        break
+      case 'bed':
+        thing.sheets = tint(it.sheets, null, `"sheets" of ${who}`)
+        break
+      case 'table':
+        thing.round = flag(it.round, `"round" of ${who}`)
+        break
+      case 'counter':
+        thing.sink = flag(it.sink, `"sink" of ${who}`)
+        break
+      case 'window':
+        thing.curtains =
+          it.curtains === false
+            ? null
+            : tint(
+                it.curtains === true ? undefined : it.curtains,
+                '#e8d6b4',
+                `"curtains" of ${who}`,
+              )
+        break
+      case 'door':
+        if (isName(it.to)) thing.to = it.to.trim()
+        else if (it.to !== undefined) say(`"to" of ${who} has to be the name of a room.`)
+        break
+      case 'made':
+        thing.parts = readParts(it.parts, say, who, { tint, flag, bad, name })
+        measureParts(thing)
+        parts += thing.parts.length
+    }
+    if (!place(thing, it, room, ids, say, who)) continue
+    ids.set(id, thing)
+    room.things.push(thing)
+  }
+  if (parts > HOME_LIMITS.partsInRoom)
+    say(
+      `its "made" things have ${parts} parts in all. The most is ${HOME_LIMITS.partsInRoom}. Leave out the smallest.`,
+    )
+  return room
+}
+
+/** Works out where a thing is, with the middle of the room as nothing. Says if it cannot. */
+function place(thing, it, room, ids, say, who) {
+  const kind = KINDS[thing.is]
+  const [w, d] = room.size
+  const spot = Array.isArray(it.at) && it.at.length === 2 && it.at.every(isNumber) ? it.at : null
+  if (it.at !== undefined && !spot) return say(`"at" of ${who} has to be two numbers.`)
+  if (it.on !== undefined) {
+    if (!kind.small) return
+    const base = ids.get(it.on)
+    if (!base) return say(`${who} is on ${text(it.on)}, which has to come before it in the list.`)
+    const { top } = KINDS[base.is]
+    if (!top) return say(`nothing can stand on the ${base.id}.`)
+    const [dx, dz] = spot ?? [0, 0]
+    if (Math.abs(dx) > base.size[0] / 2 || Math.abs(dz) > base.size[1] / 2)
+      return say(`${who} is over the edge of the ${base.id}. "at" is measured from its middle.`)
+    const [x, z] = turnBy([dx, dz], base.angle)
+    return Object.assign(thing, {
+      on: base,
+      x: base.x + x,
+      z: base.z + z,
+      y: base.y + (top === 'high' ? base.size[2] : top),
+      angle: base.angle + thing.turn * RAD,
+    })
+  }
+  if (!spot) return say(`${who} needs "at", as two numbers.`)
+  if (!kind.wall)
+    return Object.assign(thing, {
+      x: spot[0] - w / 2,
+      z: spot[1] - d / 2,
+      y: 0,
+      angle: thing.turn * RAD,
+    })
+  if (it.wall !== 'back' && it.wall !== 'left')
+    return say(`${who} needs "wall", which is "back" or "left".`)
+  const [along, up] = thing.is === 'door' ? [spot[0], DOOR.high / 2] : spot
+  return Object.assign(thing, {
+    wall: it.wall,
+    along,
+    y: up,
+    ...(it.wall === 'back'
+      ? { x: along - w / 2, z: -d / 2, angle: 0 }
+      : { x: -w / 2, z: along - d / 2, angle: 90 * RAD }),
+  })
+}
+
+function readParts(parts, say, who, { tint, flag, bad, name }) {
+  if (!Array.isArray(parts) || !parts.length || parts.length > HOME_LIMITS.parts) {
+    say(`${who} needs "parts", a list of 1 to ${HOME_LIMITS.parts} shapes.`)
+    return []
+  }
+  const three = (v, most) =>
+    Array.isArray(v) && v.length === 3 && v.every((n) => isNumber(n) && Math.abs(n) <= most)
+  const good = []
+  for (const [i, part] of parts.entries()) {
+    const what = `part ${i + 1} of ${who}`
+    if (!isObject(part) || !SHAPES.includes(part.shape)) {
+      say(`${what} needs a "shape": ${SHAPES.join(', ')}.`)
+      continue
+    }
+    only(part, ['shape', 'size', 'at', 'turn', 'colour', 'glows', 'shiny'], `${name}: ${what}`, bad)
+    if (!three(part.size, 3) || part.size.some((n) => n < 0.005))
+      say(`${what} needs "size" as [wide, high, deep], each from 0.005 to 3.`)
+    else if (part.at !== undefined && !three(part.at, 3))
+      say(`"at" of ${what} has to be [to the right, up, forwards], each from -3 to 3.`)
+    else if (part.turn !== undefined && !three(part.turn, 360))
+      say(`"turn" of ${what} has to be three numbers of degrees.`)
+    else
+      good.push({
+        shape: part.shape,
+        size: part.size,
+        at: part.at ?? [0, part.size[1] / 2, 0],
+        turn: part.turn ?? [0, 0, 0],
+        colour: tint(part.colour, '#c9b48d', `"colour" of ${what}`),
+        glows: flag(part.glows, `"glows" of ${what}`),
+        shiny: flag(part.shiny, `"shiny" of ${what}`),
+      })
+  }
+  return good
+}
+/** Its size is that of its parts, so that nobody walks through them. */
+function measureParts(thing) {
+  const reach = (k, half) =>
+    Math.max(0.05, ...thing.parts.map(({ at, size }) => Math.abs(at[k]) + size[k] / half))
+  thing.size = [reach(0, 2) * 2, reach(2, 2) * 2, reach(1, 2)]
+  thing.low = Math.max(0, Math.min(3, ...thing.parts.map(({ at, size }) => at[1] - size[1] / 2)))
+}
+
+// ---- Whether it makes sense ----
+
+const DOES = {
+  desk: 'get to the desk chair',
+  work: 'sit down',
+  nap: 'sit down',
+  sleep: 'get into bed from either side',
+  water: 'water it',
+  read: 'reach the books',
+  sip: 'reach the mug',
+  stroke: 'reach the cat',
+  cook: 'stand at it',
+}
+
+/** Whether everything fits, and somebody can get to it. */
+function check(room, bad, note) {
+  const [w, d] = room.size
+  const say = (text) => bad(`${room.name}: ${text}`)
+  const floor = room.things.filter((t) => !t.wall && !t.on && !KINDS[t.is].flat)
+  for (const t of floor) {
+    const over = [
+      ['left', Math.min(...corners(t).map(([x]) => x)) + w / 2],
+      ['back', Math.min(...corners(t).map(([, z]) => z)) + d / 2],
+      ['right', w / 2 - Math.max(...corners(t).map(([x]) => x))],
+      ['front', d / 2 - Math.max(...corners(t).map(([, z]) => z))],
+    ]
+    for (const [side, gap] of over)
+      if (gap < -0.04)
+        say(`the ${t.id} goes ${round(-gap)} m out of the room at the ${side}. Move it in.`)
+  }
+  floor.forEach((a, i) => {
+    for (const b of floor.slice(i + 1)) {
+      if ((a.low ?? 0) >= b.size[2] - 0.02 || (b.low ?? 0) >= a.size[2] - 0.02) continue
+      const deep = hits(a, b)
+      if (deep > 0.08)
+        say(`the ${a.id} and the ${b.id} are ${round(deep)} m into each other. Move them apart.`)
+    }
+  })
+  const hung = room.things.filter((t) => t.wall)
+  for (const [i, a] of hung.entries()) {
+    const long = a.wall === 'back' ? w : d
+    if (a.along - a.size[0] / 2 < -0.01 || a.along + a.size[0] / 2 > long + 0.01)
+      say(`the ${a.id} goes past the end of the ${a.wall} wall, which is ${long} m long.`)
+    if (a.y - a.size[2] / 2 < -0.01 || a.y + a.size[2] / 2 > HIGH)
+      say(`the ${a.id} goes past the top or bottom of the wall, which is ${HIGH} m high.`)
+    for (const b of hung.slice(i + 1)) {
+      if (a.wall !== b.wall || KINDS[a.is].loose || KINDS[b.is].loose) continue
+      const across = (a.size[0] + b.size[0]) / 2 - Math.abs(a.along - b.along)
+      const up = (a.size[2] + b.size[2]) / 2 - Math.abs(a.y - b.y)
+      if (across > 0.02 && up > 0.02)
+        say(`the ${a.id} and the ${b.id} are in the same place on the wall.`)
+    }
+    for (const t of floor) {
+      if (!['window', 'picture', 'mirror', 'noticeboard', 'clock', 'shelf'].includes(a.is)) continue
+      const behind = { x: a.x, z: a.z, angle: a.angle, size: [a.size[0], 0.7] }
+      if (t.size[2] > a.y - a.size[2] / 2 + 0.25 && overlap(behind, t) > 0.15 && t.is !== 'desk')
+        note(`${room.name}: the ${t.id} stands in front of the ${a.id}.`)
+    }
+  }
+  if (room.things.filter((t) => t.is === 'window').length > 1)
+    say('can have only one window for now. Keep the larger one.')
+  for (const t of floor)
+    if (t.size[2] > 1.2 && t.x / w + t.z / d > 0.3)
+      note(`${room.name}: the ${t.id} is tall and near the front, so it hides part of the room.`)
+
+  const layout = layoutOf(room)
+  if (!layout.open) return say('there is nowhere to stand. Leave more of the floor clear.')
+  for (const { to, before } of layout.doors)
+    if (!layout.reach(before))
+      say(`something is in the way of the door to "${to}". Keep 0.6 m clear in front of it.`)
+  const told = new Set()
+  for (const { thing, mode } of layout.blocked) {
+    if (told.has(thing)) continue
+    told.add(thing)
+    say(`it cannot ${DOES[mode]} (${thing.id}). Leave about 0.8 m clear beside it.`)
+  }
+}

@@ -1,7 +1,10 @@
-import prompt from './prompt.md?raw'
-import { LIMITS, readCharacter, toFile } from './room/scene/character.js'
+import characterPrompt from './prompt.md?raw'
+import roomsPrompt from './prompt-rooms.md?raw'
+import { FORMAT, LIMITS, readCharacter, toFile } from './room/scene/character.js'
+import { HOME_FORMAT, HOME_LIMITS, readHome, usualHome } from './room/scene/home.js'
+import twoRooms from './room/scene/homes/two-rooms.json'
 import { DECOR, DEFAULT_CHARACTER, makeRoom, timeOfDay } from './room/scene/room.js'
-import { writeCharacter } from './room/scene/write.js'
+import { writeCharacter, writeHome } from './room/scene/write.js'
 
 const $ = (id) => document.getElementById(id)
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -10,6 +13,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 const KEY = 'muse-room'
 const kept = {
   character: null,
+  rooms: null,
   time: 'clock',
   doing: 'routine',
   sound: false,
@@ -65,6 +69,12 @@ try {
     view: kept.view,
     viewed: (view) => keep({ view }),
     zoom: true,
+    home: kept.rooms,
+    decor: kept,
+    moved: () => {
+      where()
+      things()
+    },
     pressed: (thing) => {
       if (thing !== 'record') return
       // The record player starts the music and a dance, and stops both.
@@ -82,14 +92,24 @@ try {
 
 /** The buttons for things in the room, which can also change by themselves or with a click. */
 function things() {
-  const { lamp, curtains } = room.state()
+  const { lamp, curtains, things: here } = room.state()
   const thing = (name) => document.querySelector(`[data-thing="${name}"]`)
   press(thing('lamp'), lamp)
   press(thing('record'), kept.sound && kept.doing === 'dance')
   thing('curtains').textContent = curtains ? 'Open the curtains' : 'Close the curtains'
-  thing('cat').hidden = kept.pet === 'none'
+  for (const button of document.querySelectorAll('[data-thing]')) {
+    const { thing } = button.dataset
+    button.hidden = thing !== 'character' && !here.includes(thing)
+  }
   // These move, which nothing does while it is paused.
   for (const name of ['character', 'globe', 'cat']) thing(name).disabled = kept.paused
+}
+/** The choice of rooms, if there is more than one. */
+function where() {
+  const { names, here } = room.rooms()
+  $('where-set').hidden = names.length < 2
+  $('where').replaceChildren(...names.map((name) => new Option(name, name)))
+  $('where').value = here
 }
 const press = (button, on) => button.setAttribute('aria-pressed', String(on))
 function light() {
@@ -111,9 +131,13 @@ function show() {
   $('name').textContent = name
   $('view').setAttribute('aria-label', `A small room where ${name} lives`)
   $('reset').hidden = !kept.character
+  $('own-rooms').hidden = $('rooms-reset').hidden = !kept.rooms
+  for (const choice of document.querySelectorAll('[data-usual]'))
+    choice.hidden = Boolean(kept.rooms)
   for (const select of document.querySelectorAll('[data-choice]')) {
     select.value = kept[select.dataset.choice]
   }
+  room.furnish(kept.rooms)
   room.decorate(kept)
   room.setOutside({ season: kept.season })
   room.setTime(kept.time)
@@ -121,17 +145,20 @@ function show() {
   room.sound(kept.sound)
   room.closeUp(kept.close)
   room.play(!kept.paused)
+  where()
   things()
 }
 
-// ---- Its character ----
-function result(title, lines = []) {
-  $('result').hidden = false
-  $('result-title').textContent = title
-  $('result-list').replaceChildren(
+// ---- Its character and rooms ----
+/** Says how opening a file went, in the panel for a `character` or for `rooms`. */
+function result(what, title, lines = []) {
+  const box = what === 'rooms' ? 'rooms-' : ''
+  $(`${box}result`).hidden = false
+  $(`${box}result-title`).textContent = title
+  $(`${box}result-list`).replaceChildren(
     ...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })),
   )
-  $('copy-result').hidden = lines.length === 0
+  $(`${box}copy-result`).hidden = lines.length === 0
 }
 let checker
 /** Measures how it looks, which takes a few seconds, and then says what could be better. */
@@ -140,41 +167,68 @@ function measure(file) {
   checker = new Worker(new URL('./check-worker.js', import.meta.url), { type: 'module' })
   checker.onmessage = ({ data: { problems, warnings } }) => {
     const found = [...problems, ...warnings]
-    if (found.length === 0) result('Everything looks right.')
-    else result(`${file.name} is here. Your assistant could still improve this:`, found)
+    if (found.length === 0) result('character', 'Everything looks right.')
+    else
+      result('character', `${file.name} is here. Your assistant could still improve this:`, found)
     checker.terminate()
   }
-  checker.onerror = () => result(`${file.name} is here.`)
+  checker.onerror = () => result('character', `${file.name} is here.`)
   checker.postMessage(file)
 }
-function wear(text) {
+const PANELS = { character: 'panel', rooms: 'rooms-panel' }
+const LONGEST = 4 * Math.max(LIMITS.bytes, HOME_LIMITS.bytes)
+/**
+ * Opens what somebody gave, which can be of either kind whichever panel is open. `what` is the kind
+ * that they were asked for.
+ */
+function open(text, what) {
   let raw
   try {
     // One laid out to be read is longer than what counts.
-    if (text.length > LIMITS.bytes * 4) throw new Error('Too long')
+    if (text.length > LONGEST) throw new Error('Too long')
     raw = JSON.parse(text)
   } catch (error) {
-    if (text.trimStart().startsWith('{') && text.length < LIMITS.bytes * 4) {
-      return result('This needs fixing first:', [`It is not valid JSON. ${error.message}`])
-    }
+    if (text.trimStart().startsWith('{') && text.length <= LONGEST)
+      return result(what, 'This needs fixing first:', [`It is not valid JSON. ${error.message}`])
     return result(
-      'That is not a character file. To make one from a picture, send your assistant the prompt above.',
+      what,
+      `That is not a ${what} file. To make one, send your assistant the prompt above.`,
     )
   }
+  const kind = raw?.format === HOME_FORMAT ? 'rooms' : raw?.format === FORMAT ? 'character' : what
+  if (kind !== what) {
+    $(PANELS[what]).close()
+    $(PANELS[kind]).showModal()
+  }
+  if (kind === 'rooms') furnish(raw)
+  else wear(raw)
+}
+function wear(raw) {
   const { character, problems } = readCharacter(raw)
-  if (problems.length) return result('This needs fixing first:', problems)
+  if (problems.length) return result('character', 'This needs fixing first:', problems)
   const file = toFile(character)
   const [trouble] = room.wear(file)
-  if (trouble) return result('This character could not be drawn:', [trouble])
+  if (trouble) return result('character', 'This character could not be drawn:', [trouble])
   keep({ character: file })
   $('paste').value = ''
-  result(`${file.name} is here. Checking how it looks…`)
+  result('character', `${file.name} is here. Checking how it looks…`)
   measure(file)
 }
-async function openFile(file) {
+function furnish(raw) {
+  const { home, notes } = readHome(raw)
+  const problems = room.furnish(raw)
+  if (!home || problems.length) return result('rooms', 'This needs fixing first:', problems)
+  keep({ rooms: raw })
+  $('rooms-paste').value = ''
+  const names = new Intl.ListFormat('en-GB').format(home.rooms.map(({ name }) => name))
+  if (notes.length)
+    result('rooms', `${names}: ready. Your assistant could still look at this:`, notes)
+  else result('rooms', `${names}: ready.`)
+}
+async function openFile(file, what) {
   if (!file) return
-  if (!$('panel').open) $('panel').showModal()
-  wear(file.size > LIMITS.bytes * 4 ? '' : await file.text())
+  if (!$(PANELS[what]).open) $(PANELS[what]).showModal()
+  open(file.size > LONGEST ? '' : await file.text(), what)
 }
 
 function save(blob, name) {
@@ -200,7 +254,6 @@ async function copy(button, text) {
   }
   setTimeout(() => (button.textContent = label), 2000)
 }
-const withDirections = (text) => prompt.replace('{directions}', () => text).trim()
 
 // ---- The buttons ----
 if (room) {
@@ -222,6 +275,7 @@ if (room) {
     button.onclick = () => keep({ doing: button.dataset.doing, paused: false })
   }
   $('character').onclick = () => $('panel').showModal()
+  $('where').onchange = () => room.visit($('where').value)
   $('room').onclick = () => {
     things()
     $('room-panel').showModal()
@@ -235,6 +289,7 @@ if (room) {
   for (const [panel, shut] of [
     [$('panel'), $('shut')],
     [$('room-panel'), $('room-shut')],
+    [$('rooms-panel'), $('rooms-shut')],
   ]) {
     shut.onclick = () => panel.close()
     panel.onclick = (event) => {
@@ -244,46 +299,74 @@ if (room) {
   for (const select of document.querySelectorAll('[data-choice]')) {
     select.onchange = () => keep({ [select.dataset.choice]: select.value })
   }
-  $('open').onclick = () => $('file').click()
-  $('file').onchange = async () => {
-    await openFile($('file').files[0])
-    $('file').value = ''
+  $('rooms').onclick = () => {
+    $('room-panel').close()
+    $('rooms-panel').showModal()
   }
-  $('paste').oninput = () => {
-    const text = $('paste').value.trim()
-    // Assistants often put it in a block of code.
-    const file = text.replace(/^```\w*\n?|```$/g, '').trim()
-    if (file.endsWith('}')) wear(file)
+  let asked = 'character'
+  $('file').onchange = async () => {
+    await openFile($('file').files[0], asked)
+    $('file').value = ''
   }
   addEventListener('dragover', (event) => event.preventDefault())
   addEventListener('drop', (event) => {
     event.preventDefault()
-    void openFile(event.dataTransfer.files[0])
+    void openFile(event.dataTransfer.files[0], $('rooms-panel').open ? 'rooms' : 'character')
   })
-  $('copy').onclick = () =>
-    copy(
-      $('copy'),
-      withDirections(
-        `The directions are here: ${location.origin}/directions.md\n\nRead all of them first. If you cannot open that page, tell me, and I will send them to you.`,
-      ),
+  for (const [what, box, prompt, page] of [
+    ['character', '', characterPrompt, '/directions.md'],
+    ['rooms', 'rooms-', roomsPrompt, '/rooms.md'],
+  ]) {
+    const withDirections = (text) => prompt.replace('{directions}', () => text).trim()
+    $(`${box}open`).onclick = () => {
+      asked = what
+      $('file').click()
+    }
+    const paste = $(`${box}paste`)
+    paste.oninput = () => {
+      // Assistants often put it in a block of code.
+      const file = paste.value
+        .trim()
+        .replace(/^```\w*\n?|```$/g, '')
+        .trim()
+      if (file.endsWith('}')) open(file, what)
+    }
+    $(`${box}copy`).onclick = () =>
+      copy(
+        $(`${box}copy`),
+        withDirections(
+          `The directions are here: ${location.origin}${page}\n\nRead all of them first. If you cannot open that page, tell me, and I will send them to you.`,
+        ),
+      )
+    $(`${box}copy-all`).onclick = () =>
+      copy(
+        $(`${box}copy-all`),
+        fetch(page).then(async (reply) => {
+          if (!reply.ok) throw new Error('No directions')
+          return withDirections(
+            `The directions are at the end of this message. Read all of them first.`,
+          ).concat('\n\n---\n\n', await reply.text())
+        }),
+      )
+    $(`${box}copy-result`).onclick = () =>
+      copy(
+        $(`${box}copy-result`),
+        [$(`${box}result-title`), ...$(`${box}result-list`).children]
+          .map((line, index) => (index ? `- ${line.textContent}` : line.textContent))
+          .join('\n'),
+      )
+  }
+  $('rooms-try').onclick = () => furnish(twoRooms)
+  $('rooms-save').onclick = () =>
+    save(
+      new Blob([writeHome(kept.rooms ?? usualHome(kept))], { type: 'application/json' }),
+      'rooms.json',
     )
-  $('copy-all').onclick = () =>
-    copy(
-      $('copy-all'),
-      fetch('/directions.md').then(async (reply) => {
-        if (!reply.ok) throw new Error('No directions')
-        return withDirections(
-          `The directions are at the end of this message. Read all of them first.`,
-        ).concat('\n\n---\n\n', await reply.text())
-      }),
-    )
-  $('copy-result').onclick = () =>
-    copy(
-      $('copy-result'),
-      [$('result-title'), ...$('result-list').children]
-        .map((line, index) => (index ? `- ${line.textContent}` : line.textContent))
-        .join('\n'),
-    )
+  $('rooms-photo').onclick = () => room.photo().toBlob((blob) => blob && save(blob, 'rooms.png'))
+  $('rooms-reset').onclick = () => {
+    keep({ rooms: null })
+    result('rooms', 'The usual room is back.')
+  }
   $('save').onclick = () =>
     save(
       new Blob([writeCharacter(kept.character ?? DEFAULT_CHARACTER)], { type: 'application/json' }),
@@ -295,13 +378,14 @@ if (room) {
     checker?.terminate()
     room.wear(null)
     keep({ character: null })
-    result('Jolly is back.')
+    result('character', 'Jolly is back.')
   }
 
   // Something kept by an older or newer page may no longer be a choice.
   for (const [name, choices] of Object.entries(DECOR)) {
     if (!choices.includes(kept[name])) kept[name] = choices[0]
   }
+  if (kept.rooms && room.furnish(kept.rooms).length) kept.rooms = null
   if (kept.character && room.wear(kept.character).length) kept.character = null
   show()
   setInterval(light, 15_000)

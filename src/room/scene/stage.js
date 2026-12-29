@@ -1,27 +1,23 @@
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BED, EDGE, blanketAt } from './bed.js'
-import { DECOR, POSTERS, RUGS, WALLS } from './decor.js'
-import { PLANT } from './habits.js'
+import { EDGE, blanketAt } from './bed.js'
+import { POSTERS, RUGS } from './decor.js'
 import { makeOutside } from './outside.js'
 import * as P from './paint.js'
-import { CAT, makeCat } from './pet.js'
+import { makeCat } from './pet.js'
+import { addMore } from './pieces.js'
+import { DOOR, HIGH as H, KINDS } from './things.js'
 import { makeChair, makeConfetti } from './props.js'
 import { sheet } from './shapes.js'
 
-const W = 6 // the floor, each way
-const H = 3.1
+const RAD = Math.PI / 180
 
-/** Builds the room, its furniture and its lights. `clock` gives the time as `{ hours, minutes }`. */
-export function makeStage(renderer, clock) {
+/** Builds a room from its file, with its furniture and lights. `clock` gives the time as `{ hours, minutes }`. */
+export function makeStage(renderer, clock, room, environment) {
+  const [W, D] = room.size
   const scene = new THREE.Scene()
-  const maker = new THREE.PMREMGenerator(renderer)
-  const surroundings = new RoomEnvironment()
-  scene.environment = maker.fromScene(surroundings, 0.04).texture
-  surroundings.dispose()
-  maker.dispose()
+  scene.environment = environment
   const made = new Map()
   /** Plain colours are shared, so that things of the same colour can be drawn together. */
   const mat = (options) => {
@@ -69,7 +65,6 @@ export function makeStage(renderer, clock) {
   const cream = mat({ color: '#f3ead9' })
   const brass = mat({ color: '#c99a4a', metalness: 0.75, roughness: 0.35 })
   const dark = mat({ color: '#2b2d2c', roughness: 0.5 })
-
   /** A soft smudge under furniture, where little light reaches. */
   const smudge = P.soft()
   const under = (x, z, w, d, strength = 0.42, turn = 0) => {
@@ -90,77 +85,157 @@ export function makeStage(renderer, clock) {
     return m
   }
 
-  // ---- The shell ----
-  add(block(W + 0.36, 0.3, W + 0.36, 0.03), walnut, [-0.0, -0.158, 0])
-  add(new THREE.PlaneGeometry(W, W), mat({ map: P.floor(), roughness: 0.55 }), [0, 0, 0], scene, {
-    cast: false,
-    turn: [-Math.PI / 2, 0, 0],
-  })
-  /** What the owner has chosen, by the same names as in `DECOR`. */
-  const chosen = Object.fromEntries(Object.entries(DECOR).map(([name, [first]]) => [name, first]))
-  const wallPaint = P.plaster(() => WALLS[chosen.walls])
-  wallPaint.wrapS = wallPaint.wrapT = THREE.RepeatWrapping
-  const wallMat = mat({ map: wallPaint, roughness: 0.95 })
-  add(block(0.18, H, W + 0.18, 0.015), wallMat, [-W / 2 - 0.09, H / 2, -0.09])
+  /** Where the shape of a thing goes: a group that stands where the file says. */
+  const put = (t) => group(t.x, t.y ?? 0, t.z, t.angle - (KINDS[t.is].made ?? 0) * RAD)
+  const shade = (t, w, d, strength) => (t.on ? null : under(t.x, t.z, w, d, strength, t.angle))
+  const woods = { oak, walnut }
+  const woodOf = (t, usual) =>
+    t.wood === undefined ? usual : (woods[t.wood] ?? mat({ color: t.wood, roughness: 0.6 }))
+  const moves = new Set()
+  const touchable = []
+  /** Something to touch. Its space is worked out before the shapes are joined together. */
+  const touch = (name, object, spare = 0.02) => touchable.push([name, object, spare])
+  const has = {}
 
-  const hole = { x: 0.25, y: 1.72, w: 1.9, h: 1.45 }
-  const wall = new THREE.Shape()
-  wall
-    .moveTo(-W / 2, 0)
-    .lineTo(W / 2, 0)
-    .lineTo(W / 2, H)
-    .lineTo(-W / 2, H)
-    .closePath()
-  const cut = new THREE.Path()
-  cut
-    .moveTo(hole.x - hole.w / 2, hole.y - hole.h / 2)
-    .lineTo(hole.x - hole.w / 2, hole.y + hole.h / 2)
-    .lineTo(hole.x + hole.w / 2, hole.y + hole.h / 2)
-    .lineTo(hole.x + hole.w / 2, hole.y - hole.h / 2)
-    .closePath()
-  wall.holes.push(cut)
-  const wallShape = new THREE.ExtrudeGeometry(wall, { depth: 0.18, bevelEnabled: false })
-  const wallUv = wallShape.attributes.uv
-  for (let i = 0; i < wallUv.count; i++) wallUv.setXY(i, wallUv.getX(i) / 5, wallUv.getY(i) / 5)
-  add(wallShape, wallMat, [0, 0, -W / 2 - 0.18])
-  // Panelling and skirting
-  add(block(W, 0.13, 0.035, 0.012), cream, [0, 0.065, -W / 2 + 0.017])
-  add(block(0.035, 0.13, W, 0.012), cream, [-W / 2 + 0.017, 0.065, 0])
+  // ---- The shell ----
+  add(block(W + 0.36, 0.3, D + 0.36, 0.03), walnut, [-0.0, -0.158, 0])
+  add(
+    new THREE.PlaneGeometry(W, D),
+    room.floor.kind === 'boards' && !room.floor.colour
+      ? mat({ map: P.floor(), roughness: 0.55 })
+      : mat({
+          map: P.flooring(room.floor.kind, room.floor.colour, [W, D]),
+          roughness: room.floor.kind === 'carpet' ? 1 : 0.5,
+        }),
+    [0, 0, 0],
+    scene,
+    { cast: false, turn: [-Math.PI / 2, 0, 0] },
+  )
+  const paints = new Map()
+  const wallOf = (colour) => {
+    if (!paints.has(colour)) {
+      const map = P.plaster(() => colour)
+      map.wrapS = map.wrapT = THREE.RepeatWrapping
+      paints.set(colour, mat({ map, roughness: 0.95 }))
+    }
+    return paints.get(colour)
+  }
+  /** Things in a wall are made for the back one, and turned round for the left one. */
+  const sides = {
+    back: { long: W, far: D / 2, x: (along) => along - W / 2, object: group(0, 0, 0) },
+    left: { long: D, far: W / 2, x: (along) => D / 2 - along, object: group(0, 0, 0, Math.PI / 2) },
+  }
+  const openings = room.things.filter((t) => t.is === 'window' || t.is === 'door')
+  for (const [name, { long, far, x, object }] of Object.entries(sides)) {
+    const holes = openings.filter((t) => t.wall === name)
+    const wallMat = wallOf(room.walls[name])
+    if (name === 'left' && !holes.length)
+      add(block(0.18, H, D + 0.18, 0.015), wallMat, [-W / 2 - 0.09, H / 2, -0.09])
+    else {
+      const wall = new THREE.Shape()
+      const end = name === 'left' ? long / 2 + 0.18 : long / 2
+      wall.moveTo(-long / 2, 0)
+      // A door goes down to the floor, so it is a notch in the edge and not a hole.
+      const gaps = holes
+        .filter((t) => t.is === 'door')
+        .map((t) => x(t.along))
+        .sort((a, b) => a - b)
+      for (const at of gaps)
+        wall
+          .lineTo(at - DOOR.wide / 2, 0)
+          .lineTo(at - DOOR.wide / 2, DOOR.high)
+          .lineTo(at + DOOR.wide / 2, DOOR.high)
+          .lineTo(at + DOOR.wide / 2, 0)
+      wall
+        .lineTo(end, 0)
+        .lineTo(end, H)
+        .lineTo(-long / 2, H)
+        .closePath()
+      for (const t of holes.filter((h) => h.is === 'window')) {
+        const [l, r] = [x(t.along) - t.size[0] / 2, x(t.along) + t.size[0] / 2]
+        const [b, u] = [t.y - t.size[2] / 2, t.y + t.size[2] / 2]
+        const cut = new THREE.Path()
+        cut.moveTo(l, b).lineTo(l, u).lineTo(r, u).lineTo(r, b).closePath()
+        wall.holes.push(cut)
+      }
+      const shape = new THREE.ExtrudeGeometry(wall, { depth: 0.18, bevelEnabled: false })
+      const uv = shape.attributes.uv
+      // The paint does not repeat without a seam, so the seam goes behind the window or off the end.
+      const over = holes.some((t) => t.is === 'window' && Math.abs(x(t.along)) < t.size[0] / 2)
+      const [start, across] = over ? [0, 5] : [long / 2, long + 0.4]
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + start) / across, uv.getY(i) / 5)
+      add(shape, wallMat, [0, 0, -far - 0.18], object)
+    }
+    // Skirting, up to each side of a door
+    let from = -long / 2
+    const doors = holes
+      .filter((t) => t.is === 'door')
+      .map((t) => x(t.along))
+      .sort((a, b) => a - b)
+    for (const at of [...doors, null]) {
+      const to = at === null ? long / 2 : at - DOOR.wide / 2 - 0.06
+      if (to - from > 0.05)
+        add(
+          block(to - from, 0.13, 0.035, 0.012),
+          cream,
+          [(from + to) / 2, 0.065, -far + 0.017],
+          object,
+        )
+      if (at !== null) from = at + DOOR.wide / 2 + 0.06
+    }
+  }
 
   // ---- The window ----
-  const frame = (w, h, x, y, z = -W / 2 - 0.05, d = 0.09) =>
-    add(block(w, h, d, 0.012), cream, [x, y, z])
-  for (const side of [-1, 1]) {
-    frame(0.08, hole.h, hole.x + side * (hole.w / 2 - 0.04), hole.y)
-    frame(hole.w, 0.08, hole.x, hole.y + side * (hole.h / 2 - 0.04))
-  }
-  frame(0.05, hole.h, hole.x, hole.y)
-  frame(hole.w, 0.045, hole.x, hole.y + 0.2)
-  frame(hole.w + 0.22, 0.06, hole.x, hole.y - hole.h / 2 - 0.02, -W / 2 + 0.06, 0.26)
-  const outside = makeOutside(scene, hole, -W / 2)
-
-  // Curtains
+  const pane = openings.find((t) => t.is === 'window')
   const drapes = []
-  add(rod(0.018, 2.75), brass, [hole.x, 2.66, -W / 2 + 0.13], scene, {
-    turn: [0, 0, Math.PI / 2],
-  })
-  for (const side of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.038, 20, 14), brass, [hole.x + side * 1.39, 2.66, -W / 2 + 0.13])
-    const cloth = new THREE.PlaneGeometry(0.5, 1.86, 60, 14)
-    const at = cloth.attributes.position
-    for (let i = 0; i < at.count; i++) {
-      const [x, y] = [at.getX(i), at.getY(i)]
-      const down = 0.5 - y / 1.86
-      at.setZ(i, Math.sin(x * 62) * (0.03 + down * 0.018))
-      at.setX(i, x * (1 + down * 0.12))
+  let outside = { set: () => false, sun: 1, show() {}, move() {} }
+  const windowed = sides[pane?.wall ?? 'back']
+  if (pane) {
+    const { object, far, x } = windowed
+    const hole = { x: x(pane.along), y: pane.y, w: pane.size[0], h: pane.size[2] }
+    const frame = (w, h, fx, y, z = -far - 0.05, d = 0.09) =>
+      add(block(w, h, d, 0.012), woodOf(pane, cream), [fx, y, z], object)
+
+    for (const side of [-1, 1]) {
+      frame(0.08, hole.h, hole.x + side * (hole.w / 2 - 0.04), hole.y)
+      frame(hole.w, 0.08, hole.x, hole.y + side * (hole.h / 2 - 0.04))
     }
-    cloth.computeVertexNormals()
-    const drape = add(
-      cloth,
-      mat({ map: P.weave('#e8d6b4', [5, 14]), side: THREE.DoubleSide, roughness: 1 }),
-      [hole.x + side * 1.13, 1.72, -W / 2 + 0.13],
-    )
-    drapes.push({ drape, side })
+    frame(0.05, hole.h, hole.x, hole.y)
+    frame(hole.w, 0.045, hole.x, hole.y + 0.2)
+    frame(hole.w + 0.22, 0.06, hole.x, hole.y - hole.h / 2 - 0.02, -far + 0.06, 0.26)
+    outside = makeOutside(object, hole, -far)
+    if (pane.curtains) {
+      const top = Math.min(H - 0.1, hole.y + hole.h / 2 + 0.215)
+      const long = Math.min(top - 0.02, hole.h + 0.41)
+      add(rod(0.018, hole.w + 0.85), brass, [hole.x, top, -far + 0.13], object, {
+        turn: [0, 0, Math.PI / 2],
+      })
+      for (const side of [-1, 1]) {
+        add(
+          new THREE.SphereGeometry(0.038, 20, 14),
+          brass,
+          [hole.x + side * (hole.w / 2 + 0.44), top, -far + 0.13],
+          object,
+        )
+        const cloth = new THREE.PlaneGeometry(0.5, long, 60, 14)
+        const at = cloth.attributes.position
+        for (let i = 0; i < at.count; i++) {
+          const [x, y] = [at.getX(i), at.getY(i)]
+          const down = 0.5 - y / long
+          at.setZ(i, Math.sin(x * 62) * (0.03 + down * 0.018))
+          at.setX(i, x * (1 + down * 0.12))
+        }
+        cloth.computeVertexNormals()
+        const drape = add(
+          cloth,
+          mat({ map: P.weave(pane.curtains, [5, 14]), side: THREE.DoubleSide, roughness: 1 }),
+          [hole.x + side * (hole.w / 2 + 0.18), top - 0.01 - long / 2, -far + 0.13],
+          object,
+        )
+        drapes.push({ drape, side })
+      }
+      touch('curtains', object, null)
+    }
   }
   let drawn = 0
   /** Moves the curtains: to 1 when they are closed. */
@@ -168,59 +243,11 @@ export function makeStage(renderer, clock) {
     drawn += ((closed ? 1 : 0) - drawn) * amount
     for (const { drape, side } of drapes) {
       // The outer edge stays where it is.
-      drape.scale.x = 1 + drawn * 1.85
-      drape.position.x = hole.x + side * (1.38 - 0.25 * drape.scale.x)
+      const wide = pane.size[0]
+      drape.scale.x = 1 + (drawn * 1.85 * wide) / 1.9
+      drape.position.x = windowed.x(pane.along) + side * (wide / 2 + 0.43 - 0.25 * drape.scale.x)
     }
   }
-
-  // ---- Under the window: a long low cabinet with a record player ----
-  const cabinet = group(0.25, 0, -2.66)
-  under(0.25, -2.55, 2.7, 1.1)
-  add(block(2.1, 0.44, 0.52, 0.025), walnut, [0, 0.42, 0], cabinet)
-  for (const x of [-0.68, 0, 0.68]) {
-    add(block(0.655, 0.36, 0.03, 0.012), oak, [x, 0.42, 0.262], cabinet)
-    add(new THREE.SphereGeometry(0.017, 14, 10), brass, [x + 0.24, 0.47, 0.29], cabinet)
-  }
-  for (const x of [-0.92, 0.92])
-    for (const z of [-0.18, 0.18]) add(rod(0.016, 0.2, 0.026), walnut, [x, 0.1, z], cabinet)
-  const player = new THREE.Group()
-  player.position.set(-0.5, 0.64, 0.02)
-  cabinet.add(player)
-  add(
-    block(0.52, 0.09, 0.4, 0.025),
-    mat({ color: '#c96f4a', roughness: 0.5 }),
-    [0, 0.045, 0],
-    player,
-  )
-  const record = add(
-    rod(0.165, 0.012),
-    mat({
-      roughness: 0.32,
-      map: P.paint(512, 512, (c, w) => {
-        c.fillStyle = '#17181a'
-        c.fillRect(0, 0, w, w)
-        for (let r = 100; r < 250; r += 5) {
-          c.strokeStyle = `rgba(255,255,255,${0.04 + (r % 3) * 0.03})`
-          c.beginPath()
-          c.arc(w / 2, w / 2, r, 0, 7)
-          c.stroke()
-        }
-        c.fillStyle = '#e3b65f'
-        c.beginPath()
-        c.arc(w / 2, w / 2, 84, 0, 7)
-        c.fill()
-        c.fillStyle = '#5f7f73'
-        c.fillRect(w / 2 - 50, w / 2 - 30, 100, 16)
-      }),
-    }),
-    [-0.06, 0.098, 0],
-    player,
-  )
-  const armOf = new THREE.Group()
-  armOf.position.set(0.18, 0.12, -0.12)
-  player.add(armOf)
-  add(rod(0.007, 0.25), brass, [0, 0, 0.12], armOf, { turn: [Math.PI / 2, 0, 0] })
-  add(rod(0.026, 0.05), brass, [0, -0.01, 0], armOf)
 
   const leafMat = mat({ color: '#4f7f5b', roughness: 0.6, side: THREE.DoubleSide })
   const leafShape = (long, wide) => {
@@ -274,50 +301,6 @@ export function makeStage(renderer, clock) {
     }
     return g
   }
-  plant(cabinet, [0.78, 0.64, 0], { size: 0.55, leaves: 16, pot: '#f0e6d2' })
-  add(
-    lathe([
-      [0, 0],
-      [0.05, 0],
-      [0.075, 0.06],
-      [0.06, 0.14],
-      [0.028, 0.19],
-      [0.034, 0.22],
-    ]),
-    mat({ color: '#5f7f73', roughness: 0.35 }),
-    [0.36, 0.64, 0.05],
-    cabinet,
-  )
-
-  // ---- The desk, along the left wall ----
-  const desk = group(-2.56, 0, 0.55)
-  under(-2.5, 0.55, 1.25, 2.5)
-  add(block(0.8, 0.045, 1.9, 0.018), oak, [0, 0.62, 0], desk)
-  for (const x of [-0.32, 0.32])
-    for (const z of [-0.85, 0.85]) add(rod(0.018, 0.6, 0.028), oak, [x, 0.3, z], desk)
-  add(block(0.6, 0.15, 0.46, 0.015), oak, [-0.04, 0.53, 0.55], desk)
-  add(new THREE.SphereGeometry(0.016, 14, 10), brass, [0.27, 0.53, 0.55], desk)
-  const screenArt = P.dashboard(clock)
-  add(block(0.035, 0.56, 0.86, 0.02), dark, [-0.17, 1.06, -0.05], desk)
-  const screen = add(
-    new THREE.PlaneGeometry(0.82, 0.512),
-    new THREE.MeshBasicMaterial({ map: screenArt }),
-    [-0.15, 1.06, -0.05],
-    desk,
-    { cast: false, turn: [0, Math.PI / 2, 0] },
-  )
-  add(rod(0.02, 0.2), dark, [-0.18, 0.74, -0.05], desk)
-  add(rod(0.12, 0.014), dark, [-0.17, 0.65, -0.05], desk)
-  add(block(0.15, 0.02, 0.42, 0.01), cream, [0.305, 0.653, -0.08], desk)
-  for (let r = 0; r < 3; r++)
-    for (let k = 0; k < 10; k++)
-      add(
-        block(0.032, 0.012, 0.032, 0.005),
-        k === 9 && r === 1 ? mat({ color: '#c96f4a' }) : mat({ color: '#fffaf0' }),
-        [0.265 + r * 0.04, 0.667, -0.25 + k * 0.038],
-        desk,
-        { cast: false },
-      )
   const mug = (parent, at, colour) => {
     const g = new THREE.Group()
     g.position.set(...at)
@@ -345,192 +328,457 @@ export function makeStage(renderer, clock) {
     add(rod(0.045, 0.004), mat({ color: '#5b3521', roughness: 0.3 }), [0, 0.085, 0], g)
     return g
   }
-  mug(desk, [0.12, 0.645, 0.32], '#5f7f73')
-  // An open notebook and pencil
-  const book = new THREE.Group()
-  book.position.set(0.1, 0.65, 0.62)
-  book.rotation.y = 0.2
-  desk.add(book)
-  const page = mat({
-    map: P.paint(256, 256, (c, w, h) => {
-      c.fillStyle = '#fffaf0'
-      c.fillRect(0, 0, w, h)
-      c.fillStyle = 'rgba(80,100,130,.55)'
-      for (let y = 40; y < h - 20; y += 24) c.fillRect(24, y, 120 + ((y * 7) % 80), 4)
-    }),
-  })
-  add(block(0.3, 0.012, 0.42, 0.005), mat({ color: '#c96f4a' }), [0, 0, 0], book)
-  for (const side of [-1, 1])
-    add(block(0.27, 0.014, 0.19, 0.006), page, [0, 0.012, side * 0.098], book)
-  add(rod(0.006, 0.2), mat({ color: '#e3b65f' }), [0.02, 0.026, 0.09], book, {
-    turn: [Math.PI / 2, 0, 0.5],
-  })
 
-  // The noticeboard above it
-  const board = group(-W / 2 + 0.03, 1.98, 0.55)
-  add(block(0.045, 0.86, 1.5, 0.015), oak, [0, 0, 0], board)
-  add(
-    block(0.03, 0.77, 1.41, 0.005),
-    mat({
-      map: P.paint(512, 256, (c, w, h) => {
-        c.fillStyle = '#c99d6b'
-        c.fillRect(0, 0, w, h)
-        P.grain(c, w, h, 0.35, 9000)
-      }),
-      roughness: 1,
-    }),
-    [0.014, 0, 0],
-    board,
-  )
-  // From the top left, as somebody in the room reads them
-  const cards = [
-    ['#f4d58a', 0.5, 0.19],
-    ['#bcd6c8', 0.17, 0.15],
-    ['#f3b9a0', -0.17, 0.2],
-    ['#fff6dc', -0.5, 0.17],
-    ['#bcd6c8', 0.53, -0.17],
-    ['#f4d58a', 0.22, -0.2],
-    ['#fff6dc', -0.12, -0.16],
-    ['#cfdcec', -0.47, -0.18],
-  ].map(([colour, z, y], i) => {
-    const card = { text: null }
-    const tilt = ((i * 37) % 13) / 100 - 0.06
-    const map = P.paint(256, 256, (c, w, h) => {
-      c.fillStyle = colour
-      c.fillRect(0, 0, w, h)
-      if (card.text !== null) return P.written(c, card.text, w, h)
-      c.fillStyle = 'rgba(50,50,45,.55)'
-      for (let k = 0; k < 3; k++) c.fillRect(84, 80 + k * 48, 68 + ((i * 13 + k * 23) % 40) * 2, 12)
-      c.strokeStyle = 'rgba(50,50,45,.7)'
-      c.lineWidth = 6
-      for (let k = 0; k < 3; k++) c.strokeRect(36, 72 + k * 48, 26, 26)
-    })
-    card.redraw = map.redraw
-    card.paper = add(block(0.008, 0.27, 0.26, 0.003), mat({ map }), [0.036, y, z], board, {
-      turn: [tilt, 0, 0],
-    })
-    card.pin = add(
-      new THREE.SphereGeometry(0.014, 14, 10),
-      mat({ color: ['#c4603c', '#5f7f73', '#e3b65f'][i % 3], roughness: 0.35 }),
-      [0.046, y + 0.11, z],
-      board,
-    )
-    return card
-  })
-  /** Puts words on the cards, and takes the rest down. Null is for a board that is only a picture. */
-  function pinUp(texts) {
-    for (const [i, card] of cards.entries()) {
-      const text = texts ? (texts[i] ?? '') : null
-      card.paper.visible = card.pin.visible = text !== ''
-      if (text === card.text || text === '') continue
-      card.text = text
-      card.redraw()
-    }
-  }
-
-  // ---- The bookcase, in the corner ----
-  const shelves = group(-2.76, 0, -1.75)
-  under(-2.72, -1.75, 0.95, 2.0)
-  const tall = 2.15
-  for (const z of [-0.68, 0.68]) add(block(0.38, tall, 0.04, 0.01), oak, [0, tall / 2, z], shelves)
-  add(
-    block(0.02, tall - 0.06, 1.34, 0.005),
-    mat({ map: P.wood(28, 47) }),
-    [-0.18, tall / 2, 0],
-    shelves,
-  )
-  const spines = [
-    '#c96f4a',
-    '#e3b65f',
-    '#5f7f73',
-    '#f0e6d2',
-    '#8c4a3a',
-    '#8fb5a7',
-    '#33524a',
-    '#d8a48a',
-    '#6b7fa0',
-  ]
-  for (let level = 0; level < 5; level++) {
-    const y = 0.06 + level * 0.515
-    add(block(0.38, 0.035, 1.34, 0.008), oak, [0, y, 0], shelves)
-    if (level === 4) break
-    let z = -0.62
-    const end = [0.6, 0.1, 0.6, -0.05][level]
-    while (z < end) {
-      const thick = 0.032 + P.random() * 0.038
-      const high = 0.26 + P.random() * 0.14
-      const deep = 0.2 + P.random() * 0.06
-      const last = z + thick > end - 0.05
-      const b = add(
-        block(deep, high, thick, 0.006),
-        mat({ color: spines[Math.floor(P.random() * spines.length)], roughness: 0.75 }),
-        [0.04, y + 0.018 + high / 2, z + thick / 2 + (last ? 0.03 : 0)],
-        shelves,
-        { turn: last ? [-0.16, 0, 0] : undefined },
+  // ---- The furniture ----
+  const make = {
+    cabinet(t, it) {
+      shade(t, t.size[0] + 0.6, 1.1)
+      const doors = Math.max(1, Math.round((t.size[0] - 0.06) / 0.68))
+      const each = (t.size[0] - 0.06) / doors
+      const body = woodOf(t, walnut)
+      const front = t.colour ? mat({ color: t.colour, roughness: 0.6 }) : t.wood ? body : oak
+      add(block(t.size[0], 0.44, 0.52, 0.025), body, [0, 0.42, 0], it)
+      for (let i = 0; i < doors; i++) {
+        const x = (i - (doors - 1) / 2) * each
+        add(block(each - 0.025, 0.36, 0.03, 0.012), front, [x, 0.42, 0.262], it)
+        add(new THREE.SphereGeometry(0.017, 14, 10), brass, [x + each / 2 - 0.1, 0.47, 0.29], it)
+      }
+      for (const x of [-t.size[0] / 2 + 0.13, t.size[0] / 2 - 0.13])
+        for (const z of [-0.18, 0.18]) add(rod(0.016, 0.2, 0.026), body, [x, 0.1, z], it)
+    },
+    'record-player'(t, it) {
+      add(
+        block(0.52, 0.09, 0.4, 0.025),
+        mat({ color: t.colour ?? '#c96f4a', roughness: 0.5 }),
+        [0, 0.045, 0],
+        it,
       )
-      if (P.random() > 0.4)
-        add(
-          block(0.004, 0.02, thick * 0.7, 0.001),
-          brass,
-          [0.042 + deep / 2, b.position.y + high * 0.28, b.position.z],
-          shelves,
+      has.record = add(
+        rod(0.165, 0.012),
+        mat({
+          roughness: 0.32,
+          map: P.paint(512, 512, (c, w) => {
+            c.fillStyle = '#17181a'
+            c.fillRect(0, 0, w, w)
+            for (let r = 100; r < 250; r += 5) {
+              c.strokeStyle = `rgba(255,255,255,${0.04 + (r % 3) * 0.03})`
+              c.beginPath()
+              c.arc(w / 2, w / 2, r, 0, 7)
+              c.stroke()
+            }
+            c.fillStyle = '#e3b65f'
+            c.beginPath()
+            c.arc(w / 2, w / 2, 84, 0, 7)
+            c.fill()
+            c.fillStyle = '#5f7f73'
+            c.fillRect(w / 2 - 50, w / 2 - 30, 100, 16)
+          }),
+        }),
+        [-0.06, 0.098, 0],
+        it,
+      )
+      const armOf = new THREE.Group()
+      armOf.position.set(0.18, 0.12, -0.12)
+      it.add(armOf)
+      add(rod(0.007, 0.25), brass, [0, 0, 0.12], armOf, { turn: [Math.PI / 2, 0, 0] })
+      add(rod(0.026, 0.05), brass, [0, -0.01, 0], armOf)
+      has.armOf = armOf
+      touch('record', it)
+      moves.add(has.record)
+      armOf.traverse((m) => moves.add(m))
+    },
+    plant(t, it) {
+      const size = t.size[2] / 0.89
+      const big = size >= 1
+      shade(t, 0.78 * size, 0.78 * size)
+      plant(it, [0, 0, 0], {
+        size,
+        leaves: big ? 20 : 16,
+        ...(big && { long: 0.72, wide: 0.24 }),
+        pot: t.colour ?? '#f0e6d2',
+      })
+    },
+    vase(t, it) {
+      add(
+        lathe([
+          [0, 0],
+          [0.05, 0],
+          [0.075, 0.06],
+          [0.06, 0.14],
+          [0.028, 0.19],
+          [0.034, 0.22],
+        ]),
+        mat({ color: t.colour ?? '#5f7f73', roughness: 0.35 }),
+        [0, 0, 0],
+        it,
+      )
+    },
+    desk(t, it) {
+      shade(t, 2.5, 1.25)
+      has.seat = true
+      has.desk = it
+      const body = woodOf(t, oak)
+      add(block(0.8, 0.045, 1.9, 0.018), body, [0, 0.62, 0], it)
+      for (const x of [-0.32, 0.32])
+        for (const z of [-0.85, 0.85]) add(rod(0.018, 0.6, 0.028), body, [x, 0.3, z], it)
+      add(block(0.6, 0.15, 0.46, 0.015), body, [-0.04, 0.53, 0.55], it)
+      add(new THREE.SphereGeometry(0.016, 14, 10), brass, [0.27, 0.53, 0.55], it)
+      has.screenArt = P.dashboard(clock)
+      add(block(0.035, 0.56, 0.86, 0.02), dark, [-0.17, 1.06, -0.05], it)
+      has.screen = add(
+        new THREE.PlaneGeometry(0.82, 0.512),
+        new THREE.MeshBasicMaterial({ map: has.screenArt }),
+        [-0.15, 1.06, -0.05],
+        it,
+        { cast: false, turn: [0, Math.PI / 2, 0] },
+      )
+      add(rod(0.02, 0.2), dark, [-0.18, 0.74, -0.05], it)
+      add(rod(0.12, 0.014), dark, [-0.17, 0.65, -0.05], it)
+      add(block(0.15, 0.02, 0.42, 0.01), cream, [0.305, 0.653, -0.08], it)
+      for (let r = 0; r < 3; r++)
+        for (let k = 0; k < 10; k++)
+          add(
+            block(0.032, 0.012, 0.032, 0.005),
+            k === 9 && r === 1 ? mat({ color: '#c96f4a' }) : mat({ color: '#fffaf0' }),
+            [0.265 + r * 0.04, 0.667, -0.25 + k * 0.038],
+            it,
+            { cast: false },
+          )
+      mug(it, [0.12, 0.645, 0.32], '#5f7f73')
+      // An open notebook and pencil
+      const book = new THREE.Group()
+      book.position.set(0.1, 0.65, 0.62)
+      book.rotation.y = 0.2
+      it.add(book)
+      const page = mat({
+        map: P.paint(256, 256, (c, w, h) => {
+          c.fillStyle = '#fffaf0'
+          c.fillRect(0, 0, w, h)
+          c.fillStyle = 'rgba(80,100,130,.55)'
+          for (let y = 40; y < h - 20; y += 24) c.fillRect(24, y, 120 + ((y * 7) % 80), 4)
+        }),
+      })
+      add(block(0.3, 0.012, 0.42, 0.005), mat({ color: '#c96f4a' }), [0, 0, 0], book)
+      for (const side of [-1, 1])
+        add(block(0.27, 0.014, 0.19, 0.006), page, [0, 0.012, side * 0.098], book)
+      add(rod(0.006, 0.2), mat({ color: '#e3b65f' }), [0.02, 0.026, 0.09], book, {
+        turn: [Math.PI / 2, 0, 0.5],
+      })
+      moves.add(has.screen)
+    },
+    noticeboard(t, it) {
+      it.position.addScaledVector(facing(t), 0.03)
+      add(block(0.045, 0.86, 1.5, 0.015), woodOf(t, oak), [0, 0, 0], it)
+      add(
+        block(0.03, 0.77, 1.41, 0.005),
+        mat({
+          map: P.paint(512, 256, (c, w, h) => {
+            c.fillStyle = '#c99d6b'
+            c.fillRect(0, 0, w, h)
+            P.grain(c, w, h, 0.35, 9000)
+          }),
+          roughness: 1,
+        }),
+        [0.014, 0, 0],
+        it,
+      )
+      // From the top left, as somebody in the room reads them
+      has.cards = [
+        ['#f4d58a', 0.5, 0.19],
+        ['#bcd6c8', 0.17, 0.15],
+        ['#f3b9a0', -0.17, 0.2],
+        ['#fff6dc', -0.5, 0.17],
+        ['#bcd6c8', 0.53, -0.17],
+        ['#f4d58a', 0.22, -0.2],
+        ['#fff6dc', -0.12, -0.16],
+        ['#cfdcec', -0.47, -0.18],
+      ].map(([colour, z, y], i) => {
+        const card = { text: null }
+        const tilt = ((i * 37) % 13) / 100 - 0.06
+        const map = P.paint(256, 256, (c, w, h) => {
+          c.fillStyle = colour
+          c.fillRect(0, 0, w, h)
+          if (card.text !== null) return P.written(c, card.text, w, h)
+          c.fillStyle = 'rgba(50,50,45,.55)'
+          for (let k = 0; k < 3; k++)
+            c.fillRect(84, 80 + k * 48, 68 + ((i * 13 + k * 23) % 40) * 2, 12)
+          c.strokeStyle = 'rgba(50,50,45,.7)'
+          c.lineWidth = 6
+          for (let k = 0; k < 3; k++) c.strokeRect(36, 72 + k * 48, 26, 26)
+        })
+        card.redraw = map.redraw
+        card.paper = add(block(0.008, 0.27, 0.26, 0.003), mat({ map }), [0.036, y, z], it, {
+          turn: [tilt, 0, 0],
+        })
+        card.pin = add(
+          new THREE.SphereGeometry(0.014, 14, 10),
+          mat({ color: ['#c4603c', '#5f7f73', '#e3b65f'][i % 3], roughness: 0.35 }),
+          [0.046, y + 0.11, z],
+          it,
+        )
+        return card
+      })
+      for (const { paper, pin } of has.cards) moves.add(paper).add(pin)
+      touch('board', it)
+    },
+    bookcase(t, it) {
+      shade(t, t.size[0] + 0.6, 0.95)
+      const tall = t.size[2]
+      const half = t.size[0] / 2
+      const body = woodOf(t, oak)
+      const levels = Math.round((tall - 0.09) / 0.515)
+      const step = levels === 4 && tall === 2.15 ? 0.515 : (tall - 0.09) / levels
+      for (const z of [-half + 0.02, half - 0.02])
+        add(block(0.38, tall, 0.04, 0.01), body, [0, tall / 2, z], it)
+      add(
+        block(0.02, tall - 0.06, half * 2 - 0.06, 0.005),
+        t.wood ? body : mat({ map: P.wood(28, 47) }),
+        [-0.18, tall / 2, 0],
+        it,
+      )
+      const spines = [
+        '#c96f4a',
+        '#e3b65f',
+        '#5f7f73',
+        '#f0e6d2',
+        '#8c4a3a',
+        '#8fb5a7',
+        '#33524a',
+        '#d8a48a',
+        '#6b7fa0',
+      ]
+      for (let level = 0; level <= levels; level++) {
+        const y = 0.06 + level * step
+        add(block(0.38, 0.035, half * 2 - 0.06, 0.008), body, [0, y, 0], it)
+        if (level === levels) break
+        let z = -half + 0.08
+        const end = [half - 0.1, half * 0.143, half - 0.1, -half * 0.0715][level % 4]
+        while (z < end) {
+          const thick = 0.032 + P.random() * 0.038
+          const high = 0.26 + P.random() * 0.14
+          const deep = 0.2 + P.random() * 0.06
+          const last = z + thick > end - 0.05
+          const b = add(
+            block(deep, high, thick, 0.006),
+            mat({ color: spines[Math.floor(P.random() * spines.length)], roughness: 0.75 }),
+            [0.04, y + 0.018 + high / 2, z + thick / 2 + (last ? 0.03 : 0)],
+            it,
+            { turn: last ? [-0.16, 0, 0] : undefined },
+          )
+          if (P.random() > 0.4)
+            add(
+              block(0.004, 0.02, thick * 0.7, 0.001),
+              brass,
+              [0.042 + deep / 2, b.position.y + high * 0.28, b.position.z],
+              it,
+              { cast: false },
+            )
+          z += thick + 0.003
+        }
+      }
+      plant(it, [0.03, 0.06 + step + 0.018, half * 0.6], { size: 0.38, leaves: 12, pot: '#c96f4a' })
+      // A globe
+      if (levels < 4) return
+      const globe = add(
+        new THREE.SphereGeometry(0.12, 32, 24),
+        mat({
+          roughness: 0.4,
+          map: P.paint(256, 128, (c, w, h) => {
+            c.fillStyle = '#8fb5a7'
+            c.fillRect(0, 0, w, h)
+            c.fillStyle = '#e3c98a'
+            for (const [x, y, a, b] of [
+              [50, 44, 26, 15],
+              [70, 84, 13, 22],
+              [138, 40, 24, 13],
+              [146, 74, 16, 21],
+              [200, 46, 32, 17],
+              [222, 90, 14, 9],
+            ]) {
+              c.beginPath()
+              c.ellipse(x, y, a, b, 0.3, 0, 7)
+              c.fill()
+            }
+          }),
+        }),
+        [0.03, 0.06 + step * 3 + 0.21, 0.28],
+        it,
+      )
+      add(
+        new THREE.TorusGeometry(0.14, 0.008, 10, 40, Math.PI * 1.1),
+        brass,
+        [0.03, 0.06 + step * 3 + 0.21, 0.28],
+        it,
+        { turn: [0.4, Math.PI / 2, 1.2] },
+      )
+      add(rod(0.07, 0.03, 0.02), brass, [0.03, 0.095 + step * 3, 0.28], it)
+      has.globe = globe
+      moves.add(globe)
+      touch('globe', globe, 0.05)
+    },
+    armchair(t, it) {
+      shade(t, 1.75, 1.6, 0.5)
+      const plush = mat({ map: P.weave(t.colour ?? '#d49a45', [6, 6]), roughness: 1 })
+      add(block(1.02, 0.26, 0.86, 0.09), plush, [0, 0.3, 0], it)
+      add(block(0.7, 0.18, 0.7, 0.08), plush, [0, 0.47, 0.06], it)
+      add(block(1.0, 0.78, 0.24, 0.11), plush, [0, 0.66, -0.36], it, { turn: [-0.14, 0, 0] })
+      for (const side of [-1, 1])
+        add(block(0.2, 0.42, 0.84, 0.09), plush, [side * 0.46, 0.45, 0.02], it)
+      for (const x of [-0.4, 0.4])
+        for (const z of [-0.32, 0.32])
+          add(rod(0.018, 0.18, 0.028), woodOf(t, walnut), [x, 0.09, z], it)
+    },
+    lamp(t, it) {
+      const metal = t.colour ? mat({ color: t.colour, roughness: 0.5 }) : brass
+      shade(t, 0.5, 0.5)
+      add(rod(0.15, 0.03), metal, [0, 0.015, 0], it)
+      add(rod(0.013, 1.72), metal, [0, 0.87, 0], it)
+      lampShade(it, [0, 1.76, 0], [0.17, 0.27, 0.34], t)
+      glowAt(t, 1.72, true)
+
+      touch('lamp', it.children.at(-1), 0.05)
+    },
+    'side-table'(t, it) {
+      shade(t, 0.75, 0.75)
+      add(rod(0.26, 0.03), woodOf(t, walnut), [0, 0.48, 0], it)
+      add(rod(0.022, 0.46), woodOf(t, walnut), [0, 0.24, 0], it)
+      add(rod(0.17, 0.025), woodOf(t, walnut), [0, 0.013, 0], it)
+      has.cup = mug(it, [0.06, 0.495, 0.08], '#f3ead9')
+      add(block(0.2, 0.03, 0.15, 0.008), mat({ color: '#5f7f73' }), [-0.08, 0.512, -0.05], it, {
+        turn: [0, 0.4, 0],
+      })
+      has.cup.traverse((m) => moves.add(m))
+    },
+    clock(t, it) {
+      has.dial ??= P.clock(clock)
+      add(rod(0.23, 0.05), woodOf(t, walnut), [0, 0, 0.03], it, { turn: [Math.PI / 2, 0, 0] })
+      add(new THREE.CircleGeometry(0.2, 48), mat({ map: has.dial }), [0, 0, 0.057], it, {
+        cast: false,
+      })
+    },
+    picture(t, it) {
+      const [w, , h] = t.size
+      add(block(w, h, 0.04, 0.01), woodOf(t, oak), [0, 0, 0.02], it)
+      const draw = POSTERS[t.pattern] ?? P.PLAIN_PICTURES[t.pattern](t.colour)
+      const map = P.paint(
+        Math.round((512 * w) / Math.max(w, h)),
+        Math.round((512 * h) / Math.max(w, h)),
+        draw,
+      )
+      add(new THREE.PlaneGeometry(w - 0.08, h - 0.08), mat({ map }), [0, 0, 0.043], it, {
+        cast: false,
+      })
+    },
+    rug(t, it) {
+      const [w, d] = t.size
+      const plain = (c, size) => {
+        c.fillStyle = t.colour ?? '#c96f4a'
+        c.fillRect(0, 0, size, size)
+      }
+      const art = mat({ map: P.rug(RUGS[t.pattern] ?? plain), roughness: 1 })
+      const edge = mat({ color: t.pattern === 'plain' ? (t.colour ?? '#c96f4a') : '#e0d0b2' })
+      if (t.square) {
+        const flat = new THREE.PlaneGeometry(w, d)
+        // The patterns are round, so a square rug shows the middle of one.
+        const uv = flat.attributes.uv
+        for (let i = 0; i < uv.count; i++)
+          uv.setXY(i, 0.15 + uv.getX(i) * 0.7, 0.15 + uv.getY(i) * 0.7)
+        add(block(w, 0.022, d, 0.01), edge, [0, 0.012, 0], it, { cast: false })
+        add(flat, art, [0, 0.0245, 0], it, { cast: false, turn: [-Math.PI / 2, 0, 0] })
+      } else {
+        const round = add(
+          new THREE.CylinderGeometry(1, 1, 0.022, 128),
+          [edge, art, cream],
+          [0, 0.012, 0],
+          it,
           { cast: false },
         )
-      z += thick + 0.003
-    }
+        round.scale.set(w / 2, 1, d / 2)
+      }
+    },
+    bed(t, it) {
+      const wide = t.size[0]
+      shade(t, wide + 0.44, 2.6, 0.5)
+      add(block(wide - 0.06, 0.16, 1.9, 0.03), woodOf(t, oak), [0, 0.2, 0], it)
+      add(block(wide, 0.78, 0.07, 0.035), woodOf(t, oak), [0, 0.41, -0.96], it)
+      add(block(wide, 0.42, 0.07, 0.035), woodOf(t, oak), [0, 0.23, 0.96], it)
+      add(
+        block(wide - 0.11, 0.18, 1.84, 0.07),
+        mat({ map: P.weave(t.sheets ?? '#f6efe2', [8, 14]), roughness: 1 }),
+        [0, 0.35, 0],
+        it,
+      )
+      const pillow = new THREE.SphereGeometry(1, 40, 24)
+      {
+        const at = pillow.attributes.position
+        const soft = (v) => Math.sign(v) * Math.abs(v) ** 0.55
+        for (let i = 0; i < at.count; i++)
+          at.setXYZ(i, soft(at.getX(i)) * 0.36, at.getY(i) * 0.085, soft(at.getZ(i)) * 0.2)
+        pillow.computeVertexNormals()
+      }
+      for (const px of wide > 1.4 ? [-1, 1].map((s) => (s * (wide - 1.06)) / 2) : [0])
+        add(
+          pillow,
+          mat({ map: P.weave(t.sheets ?? '#fffaf0', [5, 4]), roughness: 1 }),
+          [px, 0.5, -0.68],
+          it,
+          {
+            turn: [0.2, 0, 0],
+          },
+        )
+      // The blanket follows whoever is getting into it.
+      const flatBed = { edge: EDGE.made, body: 0, legs: 0, wide: wide - 0.02, shift: 0 }
+      const blanket = add(
+        sheet(BN, BN, blanketAt(flatBed)),
+        new THREE.MeshStandardMaterial({
+          map: P.weave(t.colour ?? '#c96f4a', [9, 11]),
+          roughness: 1,
+          side: THREE.DoubleSide,
+        }),
+        [0, 0, 0],
+        it,
+      )
+      has.blanket = blanket
+      has.wide = wide - 0.02
+      moves.add(blanket)
+    },
+    lights(t, it) {
+      const [wide] = t.size
+      // It hangs in loops of about 1.4 m, with a pin between them.
+      const steps = Math.max(1, Math.round(wide / 1.425)) * 5
+      const wire = new THREE.CatmullRomCurve3(
+        Array.from(
+          { length: steps + 1 },
+          (_, i) =>
+            new THREE.Vector3(
+              -wide / 2 + (i * wide) / steps,
+              0 - (i % 5 === 0 ? 0 : [0, 0.09, 0.13, 0.13, 0.09][i % 5]),
+              0.05,
+            ),
+        ),
+      )
+      add(new THREE.TubeGeometry(wire, 120, 0.005, 6), dark, [0, 0, 0], it, { cast: false })
+      has.lights = true
+      const bulbs = Math.round(wide * 4.56)
+      for (let i = 0; i < bulbs; i++) {
+        const p = wire.getPoint((i + 0.5) / bulbs)
+        add(new THREE.SphereGeometry(0.026, 14, 10), bulbMat, [p.x, p.y - 0.03, p.z + 0.01], it, {
+          cast: false,
+        })
+      }
+    },
+    cat(t) {
+      const cat = makeCat()
+      cat.root.position.set(t.x, 0.024, t.z)
+      // It was drawn facing a little to one side.
+      cat.root.rotation.y += t.angle
+      has.cat = cat
+      scene.add(cat.root)
+      cat.root.traverse((m) => moves.add(m))
+      touch('cat', cat.root)
+    },
   }
-  plant(shelves, [0.03, 0.06 + 0.515 + 0.018, 0.42], { size: 0.38, leaves: 12, pot: '#c96f4a' })
-  // A globe
-  const globe = add(
-    new THREE.SphereGeometry(0.12, 32, 24),
-    mat({
-      roughness: 0.4,
-      map: P.paint(256, 128, (c, w, h) => {
-        c.fillStyle = '#8fb5a7'
-        c.fillRect(0, 0, w, h)
-        c.fillStyle = '#e3c98a'
-        for (const [x, y, a, b] of [
-          [50, 44, 26, 15],
-          [70, 84, 13, 22],
-          [138, 40, 24, 13],
-          [146, 74, 16, 21],
-          [200, 46, 32, 17],
-          [222, 90, 14, 9],
-        ]) {
-          c.beginPath()
-          c.ellipse(x, y, a, b, 0.3, 0, 7)
-          c.fill()
-        }
-      }),
-    }),
-    [0.03, 1.605 + 0.21, 0.28],
-    shelves,
-  )
-  add(
-    new THREE.TorusGeometry(0.14, 0.008, 10, 40, Math.PI * 1.1),
-    brass,
-    [0.03, 1.605 + 0.21, 0.28],
-    shelves,
-    { turn: [0.4, Math.PI / 2, 1.2] },
-  )
-  add(rod(0.07, 0.03, 0.02), brass, [0.03, 1.64, 0.28], shelves)
-
-  // ---- The armchair, lamp and side table ----
-  const chair = group(2.05, 0, -1.75, 0.35)
-  under(2.05, -1.72, 1.75, 1.6, 0.5)
-  const plush = mat({ map: P.weave('#d49a45', [6, 6]), roughness: 1 })
-  add(block(1.02, 0.26, 0.86, 0.09), plush, [0, 0.3, 0], chair)
-  add(block(0.7, 0.18, 0.7, 0.08), plush, [0, 0.47, 0.06], chair)
-  add(block(1.0, 0.78, 0.24, 0.11), plush, [0, 0.66, -0.36], chair, { turn: [-0.14, 0, 0] })
-  for (const side of [-1, 1])
-    add(block(0.2, 0.42, 0.84, 0.09), plush, [side * 0.46, 0.45, 0.02], chair)
-  for (const x of [-0.4, 0.4])
-    for (const z of [-0.32, 0.32]) add(rod(0.018, 0.18, 0.028), walnut, [x, 0.09, z], chair)
-
-  const lamp = group(2.68, 0, -2.62)
-  under(2.68, -2.62, 0.5, 0.5)
-  add(rod(0.15, 0.03), brass, [0, 0.015, 0], lamp)
-  add(rod(0.013, 1.72), brass, [0, 0.87, 0], lamp)
+  const BN = 60
   const shadeMat = mat({
     color: '#f7e7c6',
     emissive: '#ffb765',
@@ -538,98 +786,65 @@ export function makeStage(renderer, clock) {
     side: THREE.DoubleSide,
     roughness: 1,
   })
-  add(new THREE.CylinderGeometry(0.17, 0.27, 0.34, 48, 1, true), shadeMat, [0, 1.76, 0], lamp, {
-    cast: false,
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: '#fff1cf',
+    emissive: '#ffc26b',
+    emissiveIntensity: 0,
   })
-
-  const side = group(1.22, 0, -1.92)
-  under(1.22, -1.92, 0.75, 0.75)
-  add(rod(0.26, 0.03), walnut, [0, 0.48, 0], side)
-  add(rod(0.022, 0.46), walnut, [0, 0.24, 0], side)
-  add(rod(0.17, 0.025), walnut, [0, 0.013, 0], side)
-  const cup = mug(side, [0.06, 0.495, 0.08], '#f3ead9')
-  add(block(0.2, 0.03, 0.15, 0.008), mat({ color: '#5f7f73' }), [-0.08, 0.512, -0.05], side, {
-    turn: [0, 0.4, 0],
-  })
-
-  // Wall clock and a picture
-  const dial = P.clock(clock)
-  add(rod(0.23, 0.05), walnut, [2.1, 2.3, -W / 2 + 0.03], scene, { turn: [Math.PI / 2, 0, 0] })
-  add(new THREE.CircleGeometry(0.2, 48), mat({ map: dial }), [2.1, 2.3, -W / 2 + 0.057], scene, {
-    cast: false,
-  })
-  add(block(0.6, 0.76, 0.04, 0.01), oak, [-1.85, 1.95, -W / 2 + 0.02])
-  const poster = P.paint(384, 512, (c, w, h) => POSTERS[chosen.poster](c, w, h))
-  add(
-    new THREE.PlaneGeometry(0.52, 0.68),
-    mat({ map: poster }),
-    [-1.85, 1.95, -W / 2 + 0.043],
-    scene,
-    { cast: false },
-  )
-
-  // Rug and big plant
-  const rugArt = P.rug((c, w) => RUGS[chosen.rug](c, w))
-  add(
-    new THREE.CylinderGeometry(1.42, 1.42, 0.022, 128),
-    [mat({ color: '#e0d0b2' }), mat({ map: rugArt, roughness: 1 }), cream],
-    [0.6, 0.012, 0.95],
-    scene,
-    { cast: false },
-  )
-  under(-2.35, 2.35, 1.05, 1.05)
-  plant(scene, [PLANT.x, 0, PLANT.z], {
-    size: PLANT.size,
-    leaves: 20,
-    long: 0.72,
-    wide: 0.24,
-    pot: '#f0e6d2',
-  })
-
-  // ---- The bed, at the front on the right ----
-  const bed = group(BED.x, 0, BED.z)
-  under(2.46, 1.36, 1.5, 2.6, 0.5)
-  add(block(1.0, 0.16, 1.9, 0.03), oak, [0, 0.2, 0], bed)
-  add(block(1.06, 0.78, 0.07, 0.035), oak, [0, 0.41, -0.96], bed)
-  add(block(1.06, 0.42, 0.07, 0.035), oak, [0, 0.23, 0.96], bed)
-  add(
-    block(0.95, 0.18, 1.84, 0.07),
-    mat({ map: P.weave('#f6efe2', [8, 14]), roughness: 1 }),
-    [0, 0.35, 0],
-    bed,
-  )
-  const pillow = new THREE.SphereGeometry(1, 40, 24)
-  {
-    const at = pillow.attributes.position
-    const soft = (v) => Math.sign(v) * Math.abs(v) ** 0.55
-    for (let i = 0; i < at.count; i++)
-      at.setXYZ(i, soft(at.getX(i)) * 0.36, at.getY(i) * 0.085, soft(at.getZ(i)) * 0.2)
-    pillow.computeVertexNormals()
+  const lampShade = (parent, at, [top, bottom, high]) =>
+    add(new THREE.CylinderGeometry(top, bottom, high, 48, 1, true), shadeMat, at, parent, {
+      cast: false,
+    })
+  /** The brightest lamp in the room is the one that lights it. */
+  const lit = { at: null, best: -1 }
+  function glowAt(t, up, strong = false, power = strong ? 1 : 0.6) {
+    const score = strong ? 2 : 1
+    if (score <= lit.best) return
+    lit.best = score
+    lit.power = power
+    // A little towards the middle, so that it is not inside its own stand.
+    const inwards = new THREE.Vector3(-t.x, 0, -t.z).normalize().multiplyScalar(0.13)
+    lit.at = new THREE.Vector3(t.x + inwards.x, (t.y ?? 0) + up, t.z + inwards.z)
   }
-  add(pillow, mat({ map: P.weave('#fffaf0', [5, 4]), roughness: 1 }), [0, 0.5, -0.68], bed, {
-    turn: [0.2, 0, 0],
+  const facing = (t) => new THREE.Vector3(Math.sin(t.angle), 0, Math.cos(t.angle))
+  addMore(make, {
+    THREE,
+    P,
+    add,
+    block,
+    rod,
+    lathe,
+    mat,
+    shade,
+    woodOf,
+    mug,
+    plant,
+    moves,
+    touch,
+    has,
+    lampShade,
+    glowAt,
+    sides,
+    oak,
+    walnut,
+    cream,
+    brass,
+    dark,
+    bulbMat,
+    scene,
   })
-  // The blanket follows whoever is getting into it.
-  const BN = 60
-  const flatBed = { edge: EDGE.made, body: 0, legs: 0 }
-  const blanket = add(
-    sheet(BN, BN, blanketAt(flatBed)),
-    new THREE.MeshStandardMaterial({
-      map: P.weave('#c96f4a', [9, 11]),
-      roughness: 1,
-      side: THREE.DoubleSide,
-    }),
-    [0, 0, 0],
-    bed,
-  )
+  for (const t of room.things) if (t.is !== 'window') make[t.is](t, t.is === 'cat' ? null : put(t))
+
   let lain = ''
-  function drawBlanket({ edge, body, legs, high }, t) {
+  function drawBlanket({ edge, body, legs, high, shift = 0 }, t) {
+    if (!has.blanket) return
+    const { blanket, wide } = has
     // It breathes in steps too small to see, because each one works out the whole blanket.
     const breath = Math.round(Math.sin(t * 1.25) * 10) / 10
     const now = `${edge.toFixed(3)},${body.toFixed(3)},${legs.toFixed(3)},${high},${body && breath}`
     if (now === lain) return
     lain = now
-    const rule = blanketAt({ edge, body, legs, high, breath })
+    const rule = blanketAt({ edge, body, legs, high, breath, wide, shift })
     const at = blanket.geometry.attributes.position
     for (let j = 0, k = 0; j <= BN; j++)
       for (let i = 0; i <= BN; i++, k++) at.setXYZ(k, ...rule(i / BN, j / BN))
@@ -658,44 +873,24 @@ export function makeStage(renderer, clock) {
     scene.add(z)
     return z
   })
-
-  // String lights along the back wall
-  const wire = new THREE.CatmullRomCurve3(
-    Array.from(
-      { length: 21 },
-      (_, i) =>
-        new THREE.Vector3(
-          -2.85 + i * 0.285,
-          2.94 - (i % 5 === 0 ? 0 : [0, 0.09, 0.13, 0.13, 0.09][i % 5]),
-          -W / 2 + 0.05,
-        ),
-    ),
-  )
-  add(new THREE.TubeGeometry(wire, 120, 0.005, 6), dark, [0, 0, 0], scene, { cast: false })
-  const bulbMat = new THREE.MeshStandardMaterial({
-    color: '#fff1cf',
-    emissive: '#ffc26b',
-    emissiveIntensity: 0,
-  })
-  for (let i = 0; i < 26; i++) {
-    const p = wire.getPoint((i + 0.5) / 26)
-    add(new THREE.SphereGeometry(0.026, 14, 10), bulbMat, [p.x, p.y - 0.03, p.z + 0.01], scene, {
-      cast: false,
-    })
-  }
-
   // What moves about, or comes and goes
-  const seat = makeChair()
-  const cat = makeCat()
+  const seat = has.seat ? makeChair() : null
   const confetti = makeConfetti()
-  scene.add(seat.object, cat.root, confetti.object)
+  scene.add(confetti.object)
+  if (seat) {
+    scene.add(seat.object)
+    seat.object.traverse((m) => moves.add(m))
+  }
 
   // Draws everything that never moves in as few pieces as possible.
   scene.updateMatrixWorld(true)
-  const moves = new Set([record, screen, blanket, globe])
   for (const { drape } of drapes) moves.add(drape)
-  for (const { paper, pin } of cards) moves.add(paper).add(pin)
-  for (const group of [armOf, cup, seat.object, cat.root]) group.traverse((m) => moves.add(m))
+  const things = touchable.map(([name, object, spare]) => {
+    const box = new THREE.Box3()
+    if (spare === null) for (const { drape } of drapes) box.expandByObject(drape)
+    else box.setFromObject(object).expandByScalar(spare)
+    return { name, box }
+  })
   const piles = new Map()
   scene.traverse((m) => {
     if (!m.isMesh || moves.has(m) || Array.isArray(m.material) || m.material.transparent) return
@@ -718,7 +913,6 @@ export function makeStage(renderer, clock) {
     for (const m of pile) m.removeFromParent()
     scene.add(one)
   }
-
   // ---- Light ----
   const sun = new THREE.DirectionalLight('#fff', 1)
   sun.castShadow = true
@@ -748,15 +942,20 @@ export function makeStage(renderer, clock) {
   const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   for (const [w, h, x, y] of [
     [24, 9, 0, H + 4.5],
-    [9, H, W / 2 + 4.5, H / 2],
-    [9, H, -W / 2 - 4.5, H / 2],
+    [9, H, windowed.long / 2 + 4.5, H / 2],
+    [9, H, -windowed.long / 2 - 4.5, H / 2],
   ]) {
-    add(new THREE.BoxGeometry(w, h, 0.1), hidden, [x, y, -W / 2 - 0.1]).receiveShadow = false
+    add(
+      new THREE.BoxGeometry(w, h, 0.1),
+      hidden,
+      [x, y, -windowed.far - 0.1],
+      windowed.object,
+    ).receiveShadow = false
   }
   const sky = new THREE.HemisphereLight('#fff', '#a87b52', 1)
   scene.add(sky)
   const glow = new THREE.PointLight('#ffb060', 0, 9, 1.6)
-  glow.position.set(2.62, 1.72, -2.5)
+  glow.position.copy(lit.at ?? new THREE.Vector3(0.4, H - 0.5, 0.2))
   glow.castShadow = true
   glow.shadow.mapSize.set(1024, 1024)
   glow.shadow.bias = -0.003
@@ -766,7 +965,8 @@ export function makeStage(renderer, clock) {
   const fairy = new THREE.PointLight('#ffbf70', 0, 6, 1.8)
   fairy.position.set(-1, 2.6, -2.3)
   const fromScreen = new THREE.PointLight('#cfe6df', 0, 3, 1.8)
-  fromScreen.position.set(-2.25, 1.15, 0.5)
+  if (has.desk)
+    fromScreen.position.copy(has.desk.localToWorld(new THREE.Vector3(0.31, 1.15, -0.05)))
   // Follows the character, so that the face is never in the dark.
   const fill = new THREE.PointLight('#ffdcb8', 0, 3.4, 1.4)
   scene.add(fairy, fromScreen, fill)
@@ -827,6 +1027,8 @@ export function makeStage(renderer, clock) {
   const now = { ...structuredClone(TIMES.day), power: 1 }
   for (const k of ['sun', 'key', 'sky']) now[k] = new THREE.Color(TIMES.day[k])
   const tint = new THREE.Color()
+  const up = new THREE.Vector3(0, 1, 0)
+  const extra = has.lit ?? []
   /** Moves the light towards a time of day: all the way for 1. */
   function light(time, amount, { lamp = null, dim = 1, power = 1 } = {}) {
     const to = { ...TIMES[time] }
@@ -835,6 +1037,10 @@ export function makeStage(renderer, clock) {
       to.glow = Math.max(to.glow, 7)
       to.lamp = Math.max(to.lamp, 1.1)
     }
+    // With no lamp there is still a little light in the evening.
+    if (!lit.at) to.glow *= 0.45
+    else to.glow *= lit.power
+    if (!has.lights) to.fairy *= 0.25
     to.glow *= dim
     to.lamp *= dim
     to.screen *= power
@@ -859,7 +1065,9 @@ export function makeStage(renderer, clock) {
     now.at = now.at.map((v, i) => v + (to.at[i] - v) * amount)
     sun.color.copy(now.sun)
     sun.intensity = now.sunI
+    // The sun is always behind the wall with the window.
     sun.position.set(...now.at)
+    if (windowed === sides.left) sun.position.applyAxisAngle(up, Math.PI / 2)
     key.color.copy(now.key)
     key.intensity = now.keyI
     sky.color.copy(now.sky)
@@ -874,53 +1082,39 @@ export function makeStage(renderer, clock) {
     shadeMat.emissiveIntensity = now.lamp
     renderer.toneMappingExposure = now.exposure
     outside.show(time, amount)
-    screen.material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
+    for (const run of extra) run(time, now)
+    has.screen?.material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
+  }
+
+  /** Puts words on the cards, and takes the rest down. Null is for a board that is only a picture. */
+  function pinUp(texts) {
+    for (const [i, card] of (has.cards ?? []).entries()) {
+      const text = texts ? (texts[i] ?? '') : null
+      card.paper.visible = card.pin.visible = text !== ''
+      if (text === card.text || text === '') continue
+      card.text = text
+      card.redraw()
+    }
   }
 
   return {
     scene,
     light,
     under,
-    record,
-    armOf,
+    has,
     drawBlanket,
     zeds,
     fill,
     /** The clock on the wall, and the one on the screen. */
     tick() {
-      dial.redraw()
-      screenArt.redraw()
+      has.dial?.redraw()
+      has.screenArt?.redraw()
     },
     outside,
     curtains,
     pinUp,
     seat,
-    cup,
-    globe,
-    cat,
     confetti,
-    /** Changes what the owner has chosen. Says whether anything is different. */
-    decorate(next) {
-      const wanted = Object.keys(DECOR).filter(
-        (name) => DECOR[name].includes(next[name]) && next[name] !== chosen[name],
-      )
-      for (const name of wanted) chosen[name] = next[name]
-      const arts = { walls: wallPaint, rug: rugArt, poster }
-      for (const name of wanted) arts[name]?.redraw()
-      cat.root.visible = chosen.pet === 'cat'
-      return wanted.length > 0
-    },
-    /** What can be touched, and the space it takes up. */
-    things: [
-      ['lamp', [2.38, 1.45, -2.92], [2.98, 2.0, -2.32]],
-      ['record', [-0.53, 0.6, -2.88], [0.03, 0.86, -2.4]],
-      ['curtains', [-1.2, 0.95, -3.1], [1.7, 2.66, -2.82]],
-      ['globe', [-2.9, 1.62, -1.65], [-2.54, 1.99, -1.29]],
-      ['board', [-3, 1.55, -0.2], [-2.9, 2.41, 1.3]],
-      ['cat', [CAT.x - 0.27, 0, CAT.z - 0.27], [CAT.x + 0.27, 0.3, CAT.z + 0.27]],
-    ].map(([name, from, to]) => ({
-      name,
-      box: new THREE.Box3(new THREE.Vector3(...from), new THREE.Vector3(...to)),
-    })),
+    things,
   }
 }

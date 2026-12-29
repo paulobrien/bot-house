@@ -1,0 +1,70 @@
+{
+  "format": "botdeck-home/1",
+  "rooms": [
+    {
+      "name": "Study",
+      "size": [6, 6],
+      "walls": { "colour": "#a9bfae" },
+      "floor": { "kind": "boards" },
+      "things": [
+        { "is": "window", "wall": "back", "at": [3.25, 1.72] },
+        { "is": "cabinet", "at": [3.25, 0.34] },
+        { "is": "record-player", "on": "cabinet", "at": [-0.5, 0.02] },
+        { "is": "plant", "id": "small plant", "on": "cabinet", "at": [0.78, 0], "high": 0.49 },
+        { "is": "vase", "on": "cabinet", "at": [0.36, 0.05] },
+        { "is": "desk", "at": [0.44, 3.55], "turn": 90 },
+        { "is": "noticeboard", "wall": "left", "at": [3.55, 1.98] },
+        { "is": "bookcase", "at": [0.24, 1.25], "turn": 90 },
+        { "is": "armchair", "at": [5.05, 1.25], "turn": 20 },
+        { "is": "lamp", "at": [5.68, 0.38] },
+        { "is": "side-table", "at": [4.22, 1.08] },
+        { "is": "clock", "wall": "back", "at": [5.1, 2.3] },
+        { "is": "picture", "wall": "left", "at": [5.1, 1.95], "pattern": "sunset" },
+        { "is": "rug", "at": [3.6, 3.95], "pattern": "rings" },
+        { "is": "plant", "at": [0.62, 5.38], "high": 1.2 },
+        { "is": "bed", "at": [5.46, 4.36] },
+        { "is": "lights", "wall": "back", "at": [3, 2.94] },
+        { "is": "cat", "at": [2.68, 4.62] },
+        { "is": "door", "wall": "back", "at": [1.2, 0], "to": "Kitchen" }
+      ]
+    },
+    {
+      "name": "Kitchen",
+      "size": [5, 5],
+      "walls": { "colour": "#d9c08f", "left": "#cfb27c" },
+      "floor": { "kind": "tiles", "colour": "#e2d8c6" },
+      "things": [
+        {
+          "is": "window",
+          "wall": "back",
+          "at": [2.05, 1.85],
+          "wide": 1.3,
+          "high": 1.1,
+          "curtains": "#f3ead9"
+        },
+        { "is": "counter", "at": [1.85, 0.32], "wide": 2.3, "sink": true, "colour": "#6f8f86" },
+        { "is": "cooker", "at": [3.33, 0.32] },
+        { "is": "fridge", "at": [4.1, 0.36], "colour": "#c96f4a", "high": 1.6 },
+        {
+          "is": "counter",
+          "id": "side counter",
+          "at": [0.32, 1.55],
+          "turn": 90,
+          "wide": 1.7,
+          "colour": "#6f8f86"
+        },
+        { "is": "kettle", "on": "side counter", "at": [0.35, -0.05] },
+        { "is": "shelf", "wall": "left", "at": [1.4, 1.75], "wide": 1.6 },
+        { "is": "door", "wall": "left", "at": [3.4, 0], "to": "Study" },
+        { "is": "rug", "at": [3.1, 2.95], "wide": 2.3, "pattern": "checks" },
+        { "is": "table", "at": [3.3, 2.9], "round": true, "wide": 1 },
+        { "is": "vase", "on": "table", "at": [0.05, -0.05] },
+        { "is": "chair", "at": [3.3, 2.15] },
+        { "is": "chair", "id": "other chair", "at": [4.05, 2.9], "turn": -90 },
+        { "is": "pendant", "at": [3.3, 2.9] },
+        { "is": "clock", "wall": "back", "at": [3.35, 2.2] },
+        { "is": "plant", "at": [4.55, 4.45], "high": 0.95, "colour": "#5f7f73" }
+      ]
+    }
+  ]
+}

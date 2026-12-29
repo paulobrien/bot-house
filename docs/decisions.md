@@ -45,3 +45,17 @@ The page is small and takes its colours from the room, so it has a short list of
 ## No semicolons
 
 The standard is to use them. The formatting matches BotDeck, so that copying `src/room` changes only what really changed.
+
+## Rooms are data too
+
+A rooms file, `botdeck-home/1`, lists furniture from a catalogue with sizes, places and colours. Anything else is built from up to 40 simple shapes. The reasons are the same as for characters. The usual room is such a file as well, so there is one way to draw a room.
+
+Furniture knows how it is used. Each pose was made once, in the usual room, and is moved and turned to wherever that piece stands. So an assistant only says where the bed is, and the character can sleep in it. Nothing that an assistant builds from shapes can be used, because it would have no pose.
+
+The checks work out whether everything can be walked to. An assistant often cannot see the result, so a bed that is shut in is a mistake in the file, and not something to find out later.
+
+A file is refused for a setting that does not exist. Assistants often write `color`, and would otherwise never learn why nothing changed.
+
+## Likenesses are made by the owner's assistant
+
+The page asks for a file, and never for a photo. So photos of a home go only to the assistant that its owner already uses, and the site needs no server or model.

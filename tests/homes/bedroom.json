@@ -1,0 +1,379 @@
+{
+  "format": "botdeck-home/1",
+  "rooms": [
+    {
+      "name": "Bedroom",
+      "size": [4.2, 3.9],
+      "walls": {
+        "colour": "#c3d5ee",
+        "left": "#b9cdee"
+      },
+      "floor": {
+        "kind": "boards",
+        "colour": "#b58a72"
+      },
+      "things": [
+        {
+          "is": "mirror",
+          "wall": "back",
+          "at": [0.4, 1.75],
+          "wide": 0.34,
+          "high": 0.62,
+          "wood": "#26302f"
+        },
+        {
+          "is": "window",
+          "wall": "back",
+          "at": [1.35, 1.95],
+          "wide": 1.15,
+          "high": 1.6,
+          "wood": "#2c5a42",
+          "curtains": false
+        },
+        {
+          "is": "picture",
+          "wall": "back",
+          "at": [2.45, 2.0],
+          "wide": 0.72,
+          "high": 0.52,
+          "pattern": "mountains",
+          "wood": "#dcae2e"
+        },
+        {
+          "is": "picture",
+          "id": "portrait1",
+          "wall": "back",
+          "at": [3.22, 2.25],
+          "wide": 0.4,
+          "high": 0.55,
+          "pattern": "blocks",
+          "colour": "#3f62a0",
+          "wood": "#c9762b"
+        },
+        {
+          "is": "picture",
+          "id": "portrait2",
+          "wall": "back",
+          "at": [3.8, 2.25],
+          "wide": 0.4,
+          "high": 0.55,
+          "pattern": "blocks",
+          "colour": "#5f7f45",
+          "wood": "#c9762b"
+        },
+        {
+          "is": "picture",
+          "id": "print1",
+          "wall": "back",
+          "at": [3.22, 1.62],
+          "wide": 0.32,
+          "high": 0.42,
+          "pattern": "plain",
+          "colour": "#e6e6b4",
+          "wood": "#d8c24a"
+        },
+        {
+          "is": "picture",
+          "id": "print2",
+          "wall": "back",
+          "at": [3.8, 1.62],
+          "wide": 0.48,
+          "high": 0.38,
+          "pattern": "plain",
+          "colour": "#e6e6b4",
+          "wood": "#d8c24a"
+        },
+        {
+          "is": "bed",
+          "at": [3.4, 1.06],
+          "wide": 1.4,
+          "colour": "#b5341f",
+          "wood": "#e0a21c",
+          "sheets": "#ece6a0"
+        },
+        {
+          "is": "made",
+          "id": "footboard",
+          "at": [3.4, 2.16],
+          "parts": [
+            {
+              "shape": "box",
+              "size": [1.3, 0.72, 0.06],
+              "at": [0, 0.6, 0],
+              "colour": "#e0a21c"
+            },
+            {
+              "shape": "round",
+              "size": [1.1, 0.06, 0.3],
+              "at": [0, 0.94, 0],
+              "turn": [90, 0, 0],
+              "colour": "#e0a21c"
+            },
+            {
+              "shape": "box",
+              "size": [0.1, 1.02, 0.1],
+              "at": [-0.67, 0.51, 0],
+              "colour": "#d4941a"
+            },
+            {
+              "shape": "box",
+              "size": [0.1, 1.02, 0.1],
+              "at": [0.67, 0.51, 0],
+              "colour": "#d4941a"
+            },
+            {
+              "shape": "box",
+              "size": [0.02, 0.6, 0.02],
+              "at": [-0.33, 0.62, 0.03],
+              "colour": "#b87a16"
+            },
+            {
+              "shape": "box",
+              "size": [0.02, 0.6, 0.02],
+              "at": [0, 0.62, 0.03],
+              "colour": "#b87a16"
+            },
+            {
+              "shape": "box",
+              "size": [0.02, 0.6, 0.02],
+              "at": [0.33, 0.62, 0.03],
+              "colour": "#b87a16"
+            }
+          ]
+        },
+        {
+          "is": "table",
+          "at": [0.95, 0.85],
+          "wide": 1.0,
+          "deep": 0.7,
+          "high": 0.75,
+          "wood": "#c4702c",
+          "colour": "#c4702c"
+        },
+        {
+          "is": "made",
+          "id": "washbasin",
+          "on": "table",
+          "at": [-0.05, 0],
+          "parts": [
+            {
+              "shape": "round",
+              "size": [0.34, 0.09, 0.34],
+              "at": [0, 0.045, 0],
+              "colour": "#7f9fd8"
+            },
+            {
+              "shape": "round",
+              "size": [0.14, 0.2, 0.14],
+              "at": [0, 0.17, 0],
+              "colour": "#6b8fd0"
+            },
+            {
+              "shape": "round",
+              "size": [0.08, 0.08, 0.08],
+              "at": [0, 0.3, 0],
+              "colour": "#7f9fd8"
+            },
+            {
+              "shape": "round",
+              "size": [0.06, 0.18, 0.06],
+              "at": [-0.32, 0.09, -0.1],
+              "colour": "#b9d3e6",
+              "shiny": true
+            },
+            {
+              "shape": "round",
+              "size": [0.06, 0.14, 0.06],
+              "at": [0.3, 0.07, -0.15],
+              "colour": "#b9d3e6",
+              "shiny": true
+            },
+            {
+              "shape": "box",
+              "size": [0.24, 0.06, 0.16],
+              "at": [0.32, 0.03, 0.1],
+              "colour": "#a5622a"
+            }
+          ]
+        },
+        {
+          "is": "chair",
+          "id": "chair-far",
+          "at": [2.1, 0.75],
+          "turn": 25,
+          "wood": "#e3b32a",
+          "colour": "#c9c04c"
+        },
+        {
+          "is": "chair",
+          "id": "chair-near",
+          "at": [0.6, 3.3],
+          "turn": 60,
+          "wood": "#e3b32a",
+          "colour": "#c9c04c"
+        },
+        {
+          "is": "made",
+          "id": "coat-pegs",
+          "at": [2.29, 0.07],
+          "parts": [
+            {
+              "shape": "box",
+              "size": [0.78, 0.08, 0.03],
+              "at": [0, 1.56, -0.04],
+              "colour": "#c98a3a"
+            },
+            {
+              "shape": "soft",
+              "size": [0.22, 0.75, 0.08],
+              "at": [-0.28, 1.17, 0],
+              "colour": "#6f95c4"
+            },
+            {
+              "shape": "soft",
+              "size": [0.18, 0.5, 0.08],
+              "at": [0, 1.29, 0],
+              "colour": "#5b82b8"
+            },
+            {
+              "shape": "soft",
+              "size": [0.16, 0.34, 0.08],
+              "at": [0.22, 1.37, 0],
+              "colour": "#3f5f92"
+            },
+            {
+              "shape": "cone",
+              "size": [0.18, 0.12, 0.12],
+              "at": [0.3, 1.62, 0.02],
+              "colour": "#e6c24a"
+            }
+          ]
+        },
+        {
+          "is": "made",
+          "id": "towel",
+          "at": [0.06, 1.55],
+          "turn": 90,
+          "parts": [
+            {
+              "shape": "ball",
+              "size": [0.05, 0.05, 0.05],
+              "at": [0, 1.78, 0],
+              "colour": "#c98a3a"
+            },
+            {
+              "shape": "soft",
+              "size": [0.3, 1.1, 0.07],
+              "at": [0, 1.22, 0],
+              "colour": "#ecebd6"
+            },
+            {
+              "shape": "box",
+              "size": [0.3, 0.03, 0.08],
+              "at": [0, 0.8, 0],
+              "colour": "#c4553a"
+            }
+          ]
+        },
+        {
+          "is": "door",
+          "wall": "left",
+          "at": [2.4, 0],
+          "colour": "#8fadde",
+          "wood": "#7391c4"
+        },
+        {
+          "is": "made",
+          "id": "green-casement",
+          "at": [1.35, 0.13],
+          "parts": [
+            {
+              "shape": "box",
+              "size": [0.08, 1.66, 0.05],
+              "at": [-0.6, 1.95, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.08, 1.66, 0.05],
+              "at": [-0.04, 1.95, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.08, 1.66, 0.05],
+              "at": [0.04, 1.95, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.08, 1.66, 0.05],
+              "at": [0.6, 1.95, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [-0.32, 1.16, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [-0.32, 1.68, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [-0.32, 2.2199999999999998, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [-0.32, 2.74, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.2, 1.5, 0.02],
+              "at": [-0.45, 1.95, -0.02],
+              "colour": "#c9cf6a"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [0.32, 1.16, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [0.32, 1.68, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [0.32, 2.2199999999999998, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.6, 0.07, 0.05],
+              "at": [0.32, 2.74, 0],
+              "colour": "#2c5a42"
+            },
+            {
+              "shape": "box",
+              "size": [0.2, 1.5, 0.02],
+              "at": [0.45, 1.95, -0.02],
+              "colour": "#c9cf6a"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

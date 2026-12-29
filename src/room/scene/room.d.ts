@@ -18,7 +18,14 @@ export interface Room {
   closeUp(on: boolean): void
   /** The season is by the month, and the weather by the season, unless they are given. */
   setOutside(sky: { season?: Season; weather?: Weather | null; south?: boolean }): void
+  /** Only for the usual room. */
   decorate(choices: Partial<Decor>): void
+  /** Changes the rooms for those in a file, or for the usual one. Returns what is wrong, if anything. */
+  furnish(file: unknown): string[]
+  /** The names of the rooms, and which is showing. */
+  rooms(): { names: string[]; here: string }
+  /** Has it go to a room. */
+  visit(name: string): void
   /** Puts these on the noticeboard, which holds 8. Null is for one with nothing to read. */
   pinUp(texts: string[] | null): void
   /** Whether its assistant is doing something, which it does at the desk. */
@@ -29,11 +36,14 @@ export interface Room {
   cheer(): void
   /** The same as clicking it, for those who cannot. */
   touch(thing: Thing): void
-  /** Whether the lamp is on, and the curtains closed. */
-  state(): { lamp: boolean; curtains: boolean }
+  /** Whether the lamp is on and the curtains closed, and what there is to touch in this room. */
+  state(): { lamp: boolean; curtains: boolean; things: Thing[] }
   /** Returns what is wrong with the file, if anything. */
   wear(file: unknown): string[]
+  /** The character from every side. */
   picture(): HTMLCanvasElement
+  /** Every room, by day. */
+  photo(): HTMLCanvasElement
   dispose(): void
 }
 
@@ -65,5 +75,10 @@ export function makeRoom(
     /** Someone has touched one of these. The room sees to the others itself. */
     pressed?: (thing: 'record' | 'board' | 'note') => void
     zoom?: boolean
+    /** What it starts with, so that it is not built twice. See `decorate` and `furnish`. */
+    decor?: Partial<Decor>
+    home?: unknown
+    /** It has gone to another room. */
+    moved?: (room: string) => void
   },
 ): Room

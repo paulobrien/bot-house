@@ -2,7 +2,10 @@ import { FACE, JOINT_SETTINGS, LIMITS, MATERIAL_SETTINGS, SHAPES } from './scene
 import fox from './scene/characters/fox.json' with { type: 'json' }
 import robin from './scene/characters/robin.json' with { type: 'json' }
 import jolly from './scene/characters/jolly.json' with { type: 'json' }
-import { writeCharacter } from './scene/write.js'
+import { HOME_LIMITS } from './scene/home.js'
+import twoRooms from './scene/homes/two-rooms.json' with { type: 'json' }
+import { KINDS as THINGS } from './scene/things.js'
+import { writeCharacter, writeHome } from './scene/write.js'
 
 const KINDS = {
   flag: 'true or false',
@@ -86,3 +89,59 @@ ${limits(SHAPES)}
       robin,
     ),
   ].join('\n\n')
+
+const ABOUT = {
+  cabinet: 'a long low cabinet',
+  lights: 'string lights along a wall',
+  pendant: 'a lamp hung from the ceiling, with `at` on the floor below it',
+  lamp: 'a floor lamp',
+  kettle: 'with two mugs',
+  cooker: 'with a pan on it',
+  books: 'a small pile',
+}
+const DOES = {
+  desk: 'work here',
+  work: 'work here',
+  nap: 'nap here',
+  sleep: 'sleep here',
+  read: 'read',
+  water: 'water it, if it is 0.8 or higher',
+  sip: 'have a drink',
+  cook: 'cook',
+  stroke: 'stroke it',
+}
+/** Every kind of thing with its sizes, taken from the checks. */
+const things = Object.entries(THINGS)
+  .filter(([, { own }]) => !own)
+  .map(([name, { size, can = {}, wall, small, uses, top }]) => {
+    const sizes = ['wide', 'deep', 'high'].map(
+      (side, i) => `${side} ${size[i]}${can[side] ? ` (${can[side].join(' to ')})` : ''}`,
+    )
+    return [
+      `- \`${name}\`${ABOUT[name] ? `, ${ABOUT[name]}` : ''}: ${sizes.join(', ')}.`,
+      wall && 'On a wall.',
+      small && 'On the floor or on something.',
+      top && 'Things can stand on it.',
+      uses && `It can ${uses.map((use) => DOES[use]).join(' and ')}.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  })
+  .join('\n')
+
+export const roomDirections = ({ check, compare, text }) =>
+  [
+    text
+      .trimEnd()
+      .replaceAll('\r\n', '\n')
+      .replace('{things}', () => things)
+      .replace('{check}', () => check)
+      .replace('{compare}', () => compare),
+    `## Limits
+
+A file can have up to ${HOME_LIMITS.bytes / 1000} KB and ${HOME_LIMITS.rooms} rooms. A room can have ${HOME_LIMITS.things} things, and its \`made\` things ${HOME_LIMITS.partsInRoom} shapes in all. Names can have up to 40 letters.`,
+    `## Example: a study and a kitchen
+
+\`\`\`json
+${writeHome(twoRooms)}\`\`\``,
+  ].join('\n\n') + '\n'

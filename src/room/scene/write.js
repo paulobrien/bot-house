@@ -1,11 +1,12 @@
+const line = (v) =>
+  JSON.stringify(v)
+    .replace(/,"/g, ', "')
+    .replace(/":/g, '": ')
+    .replace(/^\{/, '{ ')
+    .replace(/\}$/, ' }')
+
 /** Writes a character file with one part on each line, so that it is short and easy to compare. */
 export function writeCharacter(c) {
-  const line = (v) =>
-    JSON.stringify(v)
-      .replace(/,"/g, ', "')
-      .replace(/":/g, '": ')
-      .replace(/^\{/, '{ ')
-      .replace(/\}$/, ' }')
   const block = (rows, [open, close]) =>
     `${open}\n${rows.map((r) => `    ${r}`).join(',\n')}\n  ${close}`
   const rows = Object.entries(c).map(([key, value]) => {
@@ -22,3 +23,13 @@ export function writeCharacter(c) {
   })
   return `{\n${rows.map((r) => `  ${r}`).join(',\n')}\n}\n`
 }
+
+/** Writes a rooms file with one thing on each line. */
+export const writeHome = ({ format, rooms }) =>
+  `{\n  "format": ${JSON.stringify(format)},\n  "rooms": [\n${rooms
+    .map(({ things, ...room }) => {
+      const rows = Object.entries(room).map(([k, v]) => `      ${JSON.stringify(k)}: ${line(v)}`)
+      const list = things.map((thing) => `        ${line(thing)}`).join(',\n')
+      return `    {\n${rows.join(',\n')},\n      "things": [\n${list}\n      ]\n    }`
+    })
+    .join(',\n')}\n  ]\n}\n`

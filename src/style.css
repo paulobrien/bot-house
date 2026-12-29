@@ -253,17 +253,23 @@ textarea {
   /* Phones zoom in on anything smaller. */
   font: 1rem var(--pds-font-mono);
 }
-#result {
+.result {
   margin-block: var(--pds-space-4);
   padding: var(--pds-space-3);
   border: 1px solid var(--pds-input-border);
   border-radius: var(--pds-radius-xs);
 }
-#result p {
+.result p {
   margin: 0;
 }
-#result ul {
+.result ul {
   max-height: 12rem;
   overflow: auto;
   padding-inline-start: var(--pds-space-4);
+}
+[hidden] {
+  display: none !important;
+}
+#where {
+  max-width: 10rem;
 }

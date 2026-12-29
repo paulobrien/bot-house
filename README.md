@@ -1,6 +1,6 @@
 # Muse Room
 
-A small 3D room in your browser, with a character living in it who works, wanders about, dances and sleeps. Your own AI assistant can design the character, from its own look or from pictures you give it, and you open the file it makes.
+A small 3D room in your browser, with a character living in it who works, wanders about, dances and sleeps. Your own AI assistant can design the character, from its own look or from pictures you give it, and the rooms, from photos of yours. You open the files it makes.
 
 **Status:** in use, and still changing. There are no numbered releases yet. Try it at [museroom.modaco.com](https://museroom.modaco.com).
 
@@ -12,17 +12,22 @@ A small 3D room in your browser, with a character living in it who works, wander
 
 - **A character with a day of its own:** from nine to five it works at the desk, and the computer is off the rest of the time. Before and after that it uses a laptop in the armchair, and it sleeps from ten until six. In between it waters the plant, reads, has a drink, looks out of the window, strokes the cat or nods off. You can also ask it to work, sleep or dance.
 - **Characters from your assistant:** copy a prompt, send it to your assistant, and open the file it gives you.
+- **Your own rooms:** from one to three photos, your assistant can make a likeness of a room, or make one up. A home can have up to six rooms with doors between them. The character walks from one to another, and cooks if there is a kitchen.
 - **Help to get it right:** the room checks each file, says in plain words what to fix, and saves a sheet of pictures for the assistant to compare with the original.
 - **Light that follows your clock,** or stays at day, evening or night.
 - **A window with seasons,** which follow the date, or stay as you choose.
 - **Things to click:** the lamp, curtains, globe, record player and cat.
-- **A room to decorate:** walls, rug and picture, and whether there is a cat.
+- **A usual room to decorate:** walls, rug and picture, and whether there is a cat.
 - **Music** for dancing, made in the browser.
 - **Nothing to sign in to:** your character and choices stay in your browser.
 
 ![A tabby cat, a spaniel and a wizard, each sitting in the armchair and typing on a laptop.](docs/images/characters.png)
 
 Animals, people and invented creatures all work, as long as they can stand on two legs. The cat, dog and wizard above are in [`tests/characters`](tests/characters), so you can open them and change them.
+
+![Two rooms side by side. A green study has a desk with Jolly at it, a bookcase, a door, an armchair, a round rug and a bed. A yellow kitchen has a door, green counters, a cooker, a red fridge, and a table with two chairs.](docs/images/rooms.png)
+
+These two rooms come with it, to try or to start from.
 
 ## Get started
 
@@ -36,11 +41,21 @@ You need a recent browser that can show 3D (WebGL 2), and an AI assistant if you
 
 If your assistant cannot open web pages, use **Copy it with the directions** in step 2.
 
+### Make your own rooms
+
+1. Choose **Room**, then **Your own rooms**. To see what is possible first, choose **Try a study and a kitchen**.
+2. Choose **Copy the prompt**, and send it to your assistant with one to three photos of a room. One that shows a corner is best. The directions ask it to leave out people, papers and family photos.
+3. Open the file it makes. If something does not fit or cannot be reached, the list says what to move. Copy that back to your assistant.
+4. Choose **Save a picture of the rooms** and send it, so that your assistant can compare it with your photos.
+
+It is a likeness, not a copy. Only two walls of each room are drawn, so some things have to move or be left out.
+
 ## Use
 
 - **Drag** to turn the room, and scroll or pinch to zoom. On a keyboard, press Tab to reach the room, then use the arrow keys, + and −. Home puts it back.
 - **Click the character** to say hello.
-- **Room** has the walls, rug, picture, cat and season.
+- **Room** has your own rooms, the season, and the things you can click. For the usual room it has the walls, rug, picture and cat too.
+- **With more than one room,** choose where the character goes from the list beside **Room**, or click a door.
 - **Pause** stops the drawing altogether. It starts paused if your device is set to reduce motion.
 - **Save the character** gives you its file, to use on another device. **Go back to Jolly** removes it.
 
@@ -52,23 +67,29 @@ With this repo set up as in [Develop](#develop):
 npm run check-character -- tests/characters/cat.json
 ```
 
-It prints where each part is, then `READY` or a list of what to fix. The site also serves this as one file, `check-character.mjs`, which assistants that can run code are told to use. It needs only Node.
+It prints where each part is, then `READY` or a list of what to fix. For rooms, it draws a plan of each one in text:
+
+```sh
+npm run check-rooms -- tests/homes/bedroom.json
+```
+
+The site also serves each of these as one file, `check-character.mjs` and `check-rooms.mjs`, which assistants that can run code are told to use. They need only Node.
 
 ## How it works
 
-A character is a JSON file of shapes, colours and positions. It holds no code. The room adds the fur, light, movement and expressions with [Three.js](https://threejs.org).
+A character is a JSON file of shapes, colours and positions. It holds no code. Rooms are a second kind of file, which lists what stands where. The room adds the fur, light, movement and expressions with [Three.js](https://threejs.org).
 
-The directions for assistants are written in [`src/room/directions.md`](src/room/directions.md). The build adds the exact limits of every setting, taken from the code that checks them, and two full examples.
+The directions for assistants are written in [`src/room/directions.md`](src/room/directions.md). Those for rooms are in [`src/room/rooms.md`](src/room/rooms.md). The build adds the exact limits of every setting, taken from the code that checks them, and full examples.
 
 The same room is a widget in [BotDeck](https://github.com/paulobrien/pobdeck), a self-hosted dashboard. Files work in both. The reasons for this and other choices are in [Decisions](docs/decisions.md).
 
 ## Privacy and data
 
-The site is only files. There is no server code, account, cookie or tracking. Your character, choices and camera angle are kept in your browser's local storage, and are never sent anywhere. To delete them, clear the site's data in your browser.
+The site is only files. There is no server code, account, cookie or tracking. Your character, rooms, choices and camera angle are kept in your browser's local storage, and are never sent anywhere. To delete them, clear the site's data in your browser.
 
-As with any website, the company that hosts it can see visits. The prompt and any pictures go wherever you send them, so your assistant's own terms apply to those.
+As with any website, the company that hosts it can see visits. The site never asks for your photos. The prompt and any pictures go wherever you send them, so your assistant's own terms apply to those.
 
-Files are treated as untrusted. They can only hold data in the expected form, up to a fixed size, and one that fails the checks does not replace the character you have.
+Files are treated as untrusted. They can only hold data in the expected form, up to a fixed size, and one that fails the checks does not replace the character or rooms you have.
 
 ## Develop
 
@@ -115,7 +136,8 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 - A tail bends only if its part has `tail` in its name. A file made before December 2026 may hide its tail when sitting. To see it, ask your assistant to remove `when` from the tail.
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
-- There is one room. The seasons are those of the northern half of the world, unless you choose one.
+- Each room has one window and two walls, and is from 3.5 to 7 metres each way. Things that your assistant makes from simple shapes are only to look at.
+- The seasons are those of the northern half of the world, unless you choose one.
 - The things in the room can only be reached with a keyboard from the buttons under **Room**, not in the room itself.
 - On phones, tablets and slow computers it draws less finely, to run smoothly and save the battery.
 - The page is in English only.
