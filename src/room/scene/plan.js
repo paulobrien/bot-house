@@ -1,6 +1,6 @@
 import { HABITS } from './habits.js'
 import { CHAIR, PLACES } from './places.js'
-import { KINDS } from './things.js'
+import { HIGH, KINDS } from './things.js'
 
 // Where everything in a room is, and how to walk about in it. Nothing here draws.
 
@@ -62,6 +62,20 @@ function apart({ x, z, angle, size: [w, d] }, px, pz) {
   return Math.hypot(Math.max(0, Math.abs(dx) - w / 2), Math.max(0, Math.abs(dz) - d / 2))
 }
 
+/** Something on a wall as if it stood on the floor, for what sticks out of it. */
+export function jutOf(t) {
+  const [w, d, h] = t.size
+  const [x, z] = turnBy([0, d / 2], t.angle)
+  const middle = t.mid ?? t.y
+  return {
+    ...t,
+    x: t.x + x,
+    z: t.z + z,
+    size: [w, d, h],
+    low: middle - h / 2,
+    high: middle + h / 2,
+  }
+}
 /** The same as `apart` and for round things too, for asking about one thing many times. */
 function edgeOf(t) {
   const { x: tx, z: tz, angle, size } = t
@@ -107,6 +121,11 @@ export function frameOf(thing, { flip = false, shift = 0 } = {}) {
 function arrange(room) {
   const [w, d] = room.size
   const solid = room.things.filter((t) => !t.wall && !t.on && !KINDS[t.is].flat && !(t.low > 1.25))
+  for (const t of room.things) {
+    if (!t.wall || !['made', 'cupboard'].includes(t.is) || t.size[1] < 0.15) continue
+    const jut = jutOf(t)
+    if (jut.low < 1.25) solid.push(jut)
+  }
   // The chair at a desk is in the way too.
   const chairs = []
   for (const desk of solid.filter((t) => t.is === 'desk')) {
@@ -285,8 +304,8 @@ function arrange(room) {
     for (const mode of KINDS[t.is].uses ?? []) {
       if (PLACES[mode]) {
         const [first] = PLACES[mode].keys
-        const spare = t.is === 'bed' ? (t.size[0] - 1.06) / 2 : 0
-        const ways = t.is === 'bed' ? [false, true] : [false]
+        const spare = mode === 'sleep' ? (t.size[0] - 1.06) / 2 : 0
+        const ways = mode === 'sleep' ? [false, true] : [false]
         offer(
           mode,
           t,
@@ -323,9 +342,13 @@ function arrange(room) {
         )
       } else if (mode === 'cook') {
         offer(mode, t, [{ start: front2(t, 0.68), face: t.angle + Math.PI }])
+      } else if (mode === 'wash') {
+        offer(mode, t, [{ start: front2(t, 0.6), face: t.angle + Math.PI }])
       } else if (mode === 'sip') {
         const base = t.on ?? t
         const high = t.y + (t.is === 'kettle' ? 0.06 : 0.56)
+        // One on a shelf is out of reach.
+        if (high > 1.05) continue
         if (t.is === 'side-table') {
           const frame = frameOf(t)
           const { x, z, face } = HABITS.sip
@@ -360,13 +383,21 @@ function arrange(room) {
   }
   const doors = room.things
     .filter((t) => t.to)
-    .map((t) => ({
-      thing: t,
-      to: t.to,
-      before: front2(t, 0.55),
-      beyond: front2(t, -0.42),
-      face: t.angle + Math.PI,
-    }))
+    .map((t) => {
+      const way = { thing: t, to: t.to, face: t.angle + Math.PI }
+      if (t.is === 'door')
+        return { ...way, before: front2(t, 0.55), through: [[...front2(t, -0.42), 0]] }
+      // Up or down the first half of the flight
+      const [foot, far] = [t.size[1] / 2, t.size[1] * 0.5]
+      return {
+        ...way,
+        before: front2(t, foot + 0.4),
+        through: [
+          [...front2(t, foot + 0.05), 0],
+          [...front2(t, foot - far), (t.down ? -0.5 : 0.5) * HIGH],
+        ],
+      }
+    })
   return {
     room,
     /** Whether there is any floor to stand on. */
@@ -421,7 +452,7 @@ export function floorPlan(room) {
   }
   const list = solid.map((t, k) => `${letters[k % letters.length]} ${t.id}`).join(', ')
   return [
-    `${room.name}, ${w} by ${d} m, from above. The back wall is at the top and the left wall is on the left.`,
+    `${room.name}, ${w} by ${d} m${room.level ? `, on level ${room.level}` : ''}, from above. The back wall is at the top and the left wall is on the left.`,
     ...lines,
     `${list}. In the walls, D is a door and W is a window.`,
     `It can: ${[...uses.keys()].join(', ') || 'only walk about'}.`,

@@ -109,6 +109,158 @@ export const plaster = (colour) =>
     grain(c, w, h, 0.05, 22000)
   })
 
+/** How many metres of wall one square of wallpaper covers before it repeats. */
+export const PAPER = 1.2
+/** A colour made lighter, or darker if `by` is less than nothing. */
+const tone = (colour, by) =>
+  `#${[1, 3, 5]
+    .map((i) => parseInt(colour.slice(i, i + 2), 16))
+    .map((v) => Math.round(by < 0 ? v * (1 + by) : v + (255 - v) * by))
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`
+/** Every one of these meets itself at the edges. */
+const PAPERS = {
+  stripes(c, w) {
+    for (let x = 0; x < w; x += w / 6) {
+      c.fillRect(x, 0, w / 12, w)
+      c.fillRect(x + w / 12 + w / 48, 0, w / 192, w)
+      c.fillRect(x + w / 6 - w / 48 - w / 192, 0, w / 192, w)
+    }
+  },
+  checks(c, w) {
+    c.globalAlpha = 0.5
+    for (let i = 0; i < 4; i++) {
+      c.fillRect((i * w) / 4, 0, w / 8, w)
+      c.fillRect(0, (i * w) / 4, w, w / 8)
+    }
+    c.globalAlpha = 1
+  },
+  dots(c, w) {
+    const s = w / 8
+    for (let j = 0; j < 8; j++)
+      for (let i = 0; i < 8; i++) {
+        c.beginPath()
+        c.arc((i + (j % 2 ? 0.75 : 0.25)) * s, (j + 0.5) * s, s * 0.15, 0, 7)
+        c.fill()
+      }
+  },
+  flowers(c, w, second, colour) {
+    const s = w / 3
+    const leaf = tone(second, -0.28)
+    const pale = tone(colour, 0.65)
+    // Drawn again over each edge, so that a flower is never cut in two
+    for (let j = 0; j < 4; j++)
+      for (let i = -1; i < 4; i++) {
+        const [x, y] = [(i + (j % 2 ? 0.75 : 0.25)) * s, (j + 0.5) * (w / 4)]
+        const big = ((i + 3) % 3) + j > 2 ? 1 : 0.75
+        c.save()
+        c.translate(x, y)
+        c.rotate(((i + 3) % 3) * 1.3 + j * 0.7)
+        c.strokeStyle = c.fillStyle = leaf
+        c.lineWidth = s * 0.014
+        for (const turn of [0, 2.3]) {
+          c.save()
+          c.rotate(turn)
+          c.beginPath()
+          c.moveTo(0, 0)
+          c.quadraticCurveTo(s * 0.12 * big, s * 0.14 * big, s * 0.03, s * 0.3 * big)
+          c.stroke()
+          for (const [lx, ly, a] of [
+            [0.11, 0.2, -0.7],
+            [0.0, 0.25, 0.7],
+          ]) {
+            c.beginPath()
+            c.ellipse(s * lx * big, s * ly * big, s * 0.022, s * 0.055, a, 0, 7)
+            c.fill()
+          }
+          c.restore()
+        }
+        for (let k = 0; k < 5; k++) {
+          c.save()
+          c.rotate((k / 5) * Math.PI * 2)
+          c.fillStyle = second
+          c.beginPath()
+          c.ellipse(0, -s * 0.09 * big, s * 0.05 * big, s * 0.072 * big, 0, 0, 7)
+          c.fill()
+          c.restore()
+        }
+        c.fillStyle = pale
+        c.beginPath()
+        c.arc(0, 0, s * 0.036 * big, 0, 7)
+        c.fill()
+        c.restore()
+      }
+  },
+  leaves(c, w, second) {
+    const s = w / 4
+    c.strokeStyle = second
+    c.lineWidth = s * 0.022
+    for (let i = 0; i < 4; i++) {
+      // A stem that comes back to where it began
+      const way = (y) =>
+        (i + 0.5) * s + Math.sin((y / w) * Math.PI * 4 + (i % 2) * Math.PI) * s * 0.13
+      c.beginPath()
+      for (let y = 0; y <= w; y += 8) c.lineTo(way(y), y)
+      c.stroke()
+      for (let k = 0; k < 16; k++) {
+        const y = ((k + 0.5) / 16) * w
+        const side = k % 2 ? 1 : -1
+        c.beginPath()
+        c.ellipse(way(y) + side * s * 0.15, y - s * 0.03, s * 0.13, s * 0.055, -side * 0.6, 0, 7)
+        c.fill()
+      }
+    }
+  },
+  bricks(c, w, second, colour) {
+    // Lines of mortar, with each brick a little different
+    const [rows, across] = [16, 5]
+    const [h, b, gap] = [w / rows, w / across, w / 128]
+    c.fillRect(0, 0, w, w)
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < across; i++) {
+        c.fillStyle = tone(colour, (random() - 0.5) * 0.22)
+        const x = (i + (j % 2) / 2) * b
+        for (const at of [x, x - w]) c.fillRect(at + gap / 2, j * h + gap / 2, b - gap, h - gap)
+      }
+  },
+  tiles(c, w, second, colour) {
+    const s = w / 8
+    c.fillRect(0, 0, w, w)
+    for (let j = 0; j < 8; j++)
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = tone(colour, (random() - 0.4) * 0.08)
+        c.fillRect(i * s + 4, j * s + 4, s - 8, s - 8)
+        c.fillStyle = 'rgba(255,255,255,.18)'
+        c.fillRect(i * s + 4, j * s + 4, s - 8, 5)
+      }
+  },
+  panels(c, w) {
+    for (let i = 0; i < 10; i++) {
+      c.fillRect((i * w) / 10, 0, w / 170, w)
+      c.fillStyle = 'rgba(255,255,255,.22)'
+      c.fillRect((i * w) / 10 + w / 170, 0, w / 256, w)
+      c.fillStyle = c.strokeStyle
+    }
+  },
+}
+/** Wallpaper, bricks, tiles or boards, in a colour and a second one that goes with it. */
+export const wallpaper = (kind, colour, second) =>
+  paint(
+    1024,
+    1024,
+    (c, w, h) => {
+      const pale = [1, 3, 5].reduce((sum, i) => sum + parseInt(colour.slice(i, i + 2), 16), 0) > 480
+      const by = { bricks: 0.55, tiles: -0.16, panels: -0.24 }[kind] ?? (pale ? -0.14 : 0.24)
+      const other = second ?? tone(colour, by)
+      c.fillStyle = colour
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = c.strokeStyle = other
+      PAPERS[kind](c, w, other, colour)
+      grain(c, w, h, 0.04, 14000)
+    },
+    { repeat: [1, 1] },
+  )
+
 export const weave = (colour, repeat) =>
   paint(
     256,

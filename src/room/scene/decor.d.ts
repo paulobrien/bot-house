@@ -3,6 +3,6 @@ export const DECOR: {
   walls: ('sage' | 'clay' | 'sky' | 'cream' | 'plum')[]
   rug: ('rings' | 'stripes' | 'checks' | 'stars')[]
   poster: ('sunset' | 'mountains' | 'moon' | 'flowers')[]
-  pet: ('cat' | 'none')[]
+  pet: ('cat' | 'dog' | 'none')[]
 }
 export type Decor = { [Name in keyof typeof DECOR]: (typeof DECOR)[Name][number] }

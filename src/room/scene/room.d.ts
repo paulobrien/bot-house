@@ -3,12 +3,23 @@ import type { Decor } from './decor.js'
 export { DECOR, type Decor } from './decor.js'
 export type TimeOfDay = 'day' | 'evening' | 'night'
 export type Doing = 'routine' | 'work' | 'sleep' | 'dance'
-export type Saying = 'hello' | 'work' | 'sleep' | 'busy' | 'note' | 'cheer'
+export type Saying = 'hello' | 'work' | 'sleep' | 'busy' | 'note' | 'cheer' | 'loo' | 'bathe'
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'snow' | 'fog' | 'storm'
 
 export type Thing =
-  'character' | 'lamp' | 'curtains' | 'record' | 'globe' | 'cat' | 'board' | 'note'
+  | 'character'
+  | 'lamp'
+  | 'curtains'
+  | 'record'
+  | 'globe'
+  | 'cat'
+  | 'dog'
+  | 'fire'
+  | 'toilet'
+  | 'bath'
+  | 'board'
+  | 'note'
 
 export interface Room {
   play(on: boolean): void
@@ -16,6 +27,8 @@ export interface Room {
   ask(doing: Doing): void
   sound(on: boolean): void
   closeUp(on: boolean): void
+  /** Shows every room at once, with the floors above each other. Not for a home with one room. */
+  wholeHouse(on: boolean): void
   /** The season is by the month, and the weather by the season, unless they are given. */
   setOutside(sky: { season?: Season; weather?: Weather | null; south?: boolean }): void
   /** Only for the usual room. */
@@ -36,8 +49,8 @@ export interface Room {
   cheer(): void
   /** The same as clicking it, for those who cannot. */
   touch(thing: Thing): void
-  /** Whether the lamp is on and the curtains closed, and what there is to touch in this room. */
-  state(): { lamp: boolean; curtains: boolean; things: Thing[] }
+  /** Whether the lamp is on and the curtains closed, what there is to touch, and if it is all showing. */
+  state(): { lamp: boolean; curtains: boolean; things: Thing[]; whole: boolean }
   /** Returns what is wrong with the file, if anything. */
   wear(file: unknown): string[]
   /** The character from every side. */
@@ -53,6 +66,8 @@ export interface View {
   up: number
   near: number
   curtains?: boolean
+  /** The whole house is showing. */
+  whole?: boolean
 }
 
 export const DEFAULT_CHARACTER: unknown

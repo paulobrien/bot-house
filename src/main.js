@@ -2,7 +2,7 @@ import characterPrompt from './prompt.md?raw'
 import roomsPrompt from './prompt-rooms.md?raw'
 import { FORMAT, LIMITS, readCharacter, toFile } from './room/scene/character.js'
 import { HOME_FORMAT, HOME_LIMITS, readHome, usualHome } from './room/scene/home.js'
-import twoRooms from './room/scene/homes/two-rooms.json'
+import house from './room/scene/homes/house.json'
 import { DECOR, DEFAULT_CHARACTER, makeRoom, timeOfDay } from './room/scene/room.js'
 import { writeCharacter, writeHome } from './room/scene/write.js'
 
@@ -54,6 +54,8 @@ const SAYINGS = {
   busy: ['Nearly finished this bit'],
   note: ['This is for you'],
   cheer: ['Hooray!'],
+  loo: ['A little privacy, please!'],
+  bathe: ['Just a few more bubbles…'],
 }
 const clock = () => {
   const now = new Date()
@@ -67,7 +69,8 @@ try {
     bubble: $('bubble'),
     words: (what) => SAYINGS[what][said++ % SAYINGS[what].length],
     view: kept.view,
-    viewed: (view) => keep({ view }),
+    // The whole house and a close-up cannot both be showing.
+    viewed: (view) => keep({ view, ...(view.whole && { close: false }) }),
     zoom: true,
     home: kept.rooms,
     decor: kept,
@@ -104,12 +107,12 @@ function things() {
     button.hidden = thing !== 'character' && !here.includes(thing)
   }
   // These move, which nothing does while it is paused.
-  for (const name of ['character', 'globe', 'cat']) thing(name).disabled = kept.paused
+  for (const name of ['character', 'globe', 'cat', 'dog']) thing(name).disabled = kept.paused
 }
 /** The choice of rooms, if there is more than one. */
 function where() {
   const { names, here } = room.rooms()
-  $('where-set').hidden = names.length < 2
+  $('where-set').hidden = $('whole').hidden = names.length < 2
   $('where').replaceChildren(...names.map((name) => new Option(name, name)))
   $('where').value = here
 }
@@ -126,6 +129,7 @@ function show() {
   $('time').value = kept.time
   press($('sound'), kept.sound)
   press($('close'), kept.close)
+  press($('whole'), room.state().whole)
   for (const button of document.querySelectorAll('[data-doing]')) {
     press(button, button.dataset.doing === kept.doing)
   }
@@ -271,6 +275,7 @@ if (room) {
 
   $('play').onclick = () => keep({ paused: !kept.paused })
   $('sound').onclick = () => keep({ sound: !kept.sound })
+  $('whole').onclick = () => room.wholeHouse(!room.state().whole)
   $('close').onclick = () => keep({ close: !kept.close })
   $('time').onchange = () => keep({ time: $('time').value })
   for (const button of document.querySelectorAll('[data-doing]')) {
@@ -358,7 +363,7 @@ if (room) {
           .join('\n'),
       )
   }
-  $('rooms-try').onclick = () => furnish(twoRooms)
+  $('rooms-try').onclick = () => furnish(house)
   $('rooms-save').onclick = () =>
     save(
       new Blob([writeHome(kept.rooms ?? usualHome(kept))], { type: 'application/json' }),

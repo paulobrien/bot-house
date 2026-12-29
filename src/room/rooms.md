@@ -13,7 +13,7 @@ The room is seen from above one corner, like a doll's house with two sides taken
 Go through the photos and write these down for yourself. With no photos, agree the size, the colours and the main pieces with your owner instead.
 
 1. **The two walls to keep.** Choose the two walls that meet in a corner and have the most on them: usually the window, the bed's headboard, the desk or the bookcase. If you can see a corner of the room, the wall on the left of that corner is the left wall and the wall on its right is the back wall, even if the photo faces one of them squarely. If you can see no corner, the wall you face is the back wall. **Do not mirror the room.**
-2. **The size.** Use what you know: a door is about 2 m high, a single bed 0.9 by 2 m, a double bed 1.4 to 1.6 by 2 m, a desk 0.75 m high, a kitchen unit 0.6 m deep. Most rooms are 3 to 6 m each way. The room may be 3.5 to 7 m, so make a smaller one 3.5 m and a larger one 7 m.
+2. **The size.** Use what you know: a door is about 2 m high, a single bed 0.9 by 2 m, a double bed 1.4 to 1.6 by 2 m, a desk 0.75 m high, a kitchen unit 0.6 m deep. Most rooms are 3 to 6 m each way. A bathroom is often about 2 by 2.5 m. The room may be 2 to 7 m each way, so make a larger one 7 m.
 3. **The five things that make it this room.** The colour of the walls, a big rug, a yellow chair, the odd lamp. Get those right first. Leave out clutter, cables and anything smaller than a mug.
 4. **The colours.** Name each as it would be in plain daylight, as `#rrggbb`. Photos are often too yellow or too dark, so correct for that. The room adds its own light and shade.
 
@@ -52,8 +52,16 @@ Furniture that stands against a wall you are not keeping still goes in the room:
 - `on` puts a small thing on something **earlier in the list**. Its `at` is then measured from the middle of that thing. If there are two of the same, give each its own `id`.
 - Leave at least 0.7 m to walk through and in front of a door. Leave 0.8 m clear at one side of the bed, and in front of a sofa, armchair, bookcase or cooker, or of whatever a kettle stands on. Leave 1.4 m clear in front of a desk, where its chair goes.
 - If there are two of something, such as two beds, it uses the first that it can get to.
-- A home can have several rooms. Give each a `door` with `"to"` and the name of the other room. A door with no `"to"` is only for show.
 - It needs somewhere to work: a desk, an armchair, a sofa, or a `chair` with 0.8 m clear in front of it.
+
+### Several rooms, and upstairs
+
+A home can have several rooms, and its owner can look into all of them at once, like a doll's house with the front open. In that view the rooms on a level stand side by side in the order of the file, from left to right, with their back walls in line. So put them in that order, make those next to each other the same depth, and make each level about as wide in all as the one below it.
+
+- `"level"` says which floor a room is on: `0` is the ground floor, `1` is upstairs, `2` is above that and `-1` is a cellar. Leave it out for the ground floor.
+- Between two rooms on the same level, give **each** a `door` with `"to"` and the name of the other. For the room on its left, put it on the left wall. For the room on its right, put it near the right end of the back wall. A door with no `"to"` is only for show. `"open": true` makes it a doorway with no door in it.
+- Between a room and one a level up, give **each** `stairs` with `"to"` and the name of the other. They go up in the lower room, and down through a hole in the floor of the upper one, which the file works out from the levels. It steps on at their front and goes towards their back. So stairs up along the back wall to the left have `"turn": 90`, and their middle is half their depth from the left wall. Leave 0.7 m clear in front of them, and keep rugs off the ones that go down.
+- Every room has to be reached by doors and stairs from the first one.
 
 ## 3. What there is
 
@@ -62,17 +70,21 @@ The first size is what you get if you give none. Those in brackets can be change
 {things}
 
 - `floor.kind` is `boards`, `herringbone`, `tiles`, `carpet` or `plain`.
-- `colour` changes the main colour of a thing: the cloth of a chair, the cover of a bed, the pot of a plant, the stand of a lamp, the frame of a TV, the front of drawers. A desk, window, hanging lamp, bookcase, clock, noticeboard, mirror, shelf, side table, cat and string lights have none. `wood` changes its wood: `oak`, `walnut`, or a colour.
-- `rug`: `pattern` is `rings`, `stripes`, `checks`, `stars` or `plain` (with `colour`). `"square": true` gives it corners.
-- `picture`: `pattern` is `sunset`, `mountains`, `moon`, `flowers`, `blocks` or `plain`.
-- `table`: `"round": true`, with `wide` and no `deep`. `counter`: `"sink": true`. `window`: `"curtains"` is a colour, or `false` for none.
-- `bed`: `sheets` is the colour of the sheet and pillows. `window`: `wood` is the colour of its frame.
+- `walls`: `"pattern"` puts paper, bricks, tiles or boards on them: {papers}. `colour` is its main colour, and `"second"` the other one, such as that of the flowers or of the lines between tiles. `"only": "back"` or `"left"` puts it on one wall, and leaves the other painted.
+- `colour` changes the main colour of a thing: the cloth of a chair, the cover of a bed, the pot of a plant, the stand of a lamp, the shade of a pendant, the coat of a cat or dog, the front of drawers. These have none, and refuse it: {no colour}.
+- `wood` changes the wood, to `oak`, `walnut` or a colour. Only these have some: {wood}.
+- `rug`: `pattern` is `rings`, `stripes`, `checks`, `stars` or `plain`. Only `plain` takes a `colour`. `"square": true` gives it corners.
+- `picture`: `pattern` is `sunset`, `mountains`, `moon`, `flowers`, `blocks` or `plain`. Only the last two take a `colour`.
+- `table`: `"round": true`, with `wide` and no `deep`. `counter`: `"sink": true`. `window`: `"curtains"` is a colour, or `false` for none. `"blind"` is a colour, for a roller blind in place of curtains.
+- `bed`, `bunk-bed`, `cot`: `sheets` is the colour of the sheet and pillows. `window`: `wood` is the colour of its frame.
 - `picture`, `mirror`, `door`: `wood` is the colour of the frame.
+- `cat`, `dog`: `colour` is the coat, and `second` the paws, chest or muzzle. `fireplace`: `"lit": false` for no fire.
+- `tv`: with `"wall"` it hangs, and `at` is then measured as for a picture. Leave out `turn` and `on`.
 - A room can have up to 4 windows. The sun comes in through the wall with the largest one. Windows less than 1 m apart on one wall share a pair of curtains, in the colour of the largest. Use one `window` for panes in a single frame.
 
 ### Things of its own
 
-For whatever makes this room itself and is not in the list, such as a piano, a fireplace or a fish tank, use `made`. It is built of up to 40 simple shapes:
+For whatever makes this room itself and is not in the list, such as a piano, a towel rail or a fish tank, use `made`. It is built of up to 40 simple shapes:
 
 ```json
 {
@@ -90,7 +102,9 @@ For whatever makes this room itself and is not in the list, such as a piano, a f
 - `size` is `[wide, high, deep]`, and `at` is the middle of the shape: `[to the right, up from the floor, forwards]`.
 - `turn` is three angles in degrees. `"glows": true` is for flames and lamps, and `"shiny": true` for metal and glass.
 
-Build it evenly round its middle, because it takes up as much floor behind and beside that as its furthest shape does. Try first with something in the list in the right size and colour. A `made` thing is only to look at. It stands on the floor, or `on` something. To hang something on a wall, stand it against the wall and give its parts the height they hang at.
+Build it evenly round its middle, because it takes up as much floor behind and beside that as its furthest shape does. Try first with something in the list in the right size and colour. A `made` thing is only to look at. It stands on the floor, or `on` something.
+
+To hang it, give it `"wall"`, and `at` as `[along the wall, height]`. Its parts are then measured from that point: to the right, up, and **out from the wall**. So a towel rail 5 cm out has parts at `[0, 0, 0.05]`, and what hangs below the point has an `up` of less than 0.
 
 ## 4. Check it, and look
 

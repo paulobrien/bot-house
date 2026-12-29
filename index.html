@@ -49,6 +49,7 @@
         </label>
         <button id="sound" type="button" aria-pressed="false">Music</button>
         <button id="close" type="button" aria-pressed="false">Close-up</button>
+        <button id="whole" type="button" aria-pressed="false" hidden>Whole house</button>
       </div>
     </div>
 
@@ -148,6 +149,7 @@
           <span>Pet</span>
           <select data-choice="pet">
             <option value="cat">A cat</option>
+            <option value="dog">A dog</option>
             <option value="none">None</option>
           </select>
         </label>
@@ -170,6 +172,10 @@
         <button type="button" class="plain" data-thing="record">Record player</button>
         <button type="button" class="plain" data-thing="globe">Spin the globe</button>
         <button type="button" class="plain" data-thing="cat">Wake the cat</button>
+        <button type="button" class="plain" data-thing="dog">Wake the dog</button>
+        <button type="button" class="plain" data-thing="fire">Fire</button>
+        <button type="button" class="plain" data-thing="bath">Have a bath</button>
+        <button type="button" class="plain" data-thing="toilet">Use the toilet</button>
       </div>
       <p>
         <small>You can also click these in the room.</small>
@@ -227,7 +233,7 @@
         </button>
       </div>
       <div class="row">
-        <button id="rooms-try" type="button" class="plain">Try a study and a kitchen</button>
+        <button id="rooms-try" type="button" class="plain">Try a house</button>
         <button id="rooms-save" type="button" class="plain">Save the rooms</button>
         <button id="rooms-reset" type="button" class="plain">Go back to the usual room</button>
       </div>

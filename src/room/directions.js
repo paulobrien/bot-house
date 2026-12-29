@@ -4,7 +4,7 @@ import robin from './scene/characters/robin.json' with { type: 'json' }
 import jolly from './scene/characters/jolly.json' with { type: 'json' }
 import { HOME_LIMITS } from './scene/home.js'
 import twoRooms from './scene/homes/two-rooms.json' with { type: 'json' }
-import { KINDS as THINGS } from './scene/things.js'
+import { KINDS as THINGS, PAPERS, hasColour, hasWood } from './scene/things.js'
 import { writeCharacter, writeHome } from './scene/write.js'
 
 const KINDS = {
@@ -98,6 +98,17 @@ const ABOUT = {
   kettle: 'with two mugs',
   cooker: 'with a pan on it',
   books: 'a small pile',
+  'bunk-bed': 'it sleeps in the lower one',
+  bath: 'with its taps at the left end',
+  shower: 'a glass one that stands on the floor',
+  basin: 'on a foot, or on a cupboard if it is wider than 0.7',
+  stairs: 'see below',
+  'side-table': 'with a mug and a book on it',
+  shelf: 'with jars on it, unless you put something there',
+  cupboard: 'a wall cupboard',
+  dog: 'lying down',
+  cat: 'asleep',
+  door: 'see below',
 }
 const DOES = {
   desk: 'work here',
@@ -109,18 +120,21 @@ const DOES = {
   sip: 'have a drink',
   cook: 'cook',
   stroke: 'stroke it',
+  loo: 'use it, with its modesty blurred out',
+  bathe: 'have a bubble bath',
+  wash: 'wash its hands and brush its teeth',
 }
 /** Every kind of thing with its sizes, taken from the checks. */
 const things = Object.entries(THINGS)
   .filter(([, { own }]) => !own)
-  .map(([name, { size, can = {}, wall, small, uses, top }]) => {
+  .map(([name, { size, can = {}, wall, small, hangs, uses, top }]) => {
     const sizes = ['wide', 'deep', 'high'].map(
       (side, i) => `${side} ${size[i]}${can[side] ? ` (${can[side].join(' to ')})` : ''}`,
     )
     return [
       `- \`${name}\`${ABOUT[name] ? `, ${ABOUT[name]}` : ''}: ${sizes.join(', ')}.`,
       wall && 'On a wall.',
-      small && 'On the floor or on something.',
+      small && `On the floor${hangs ? ', on something or on a wall' : ' or on something'}.`,
       top && 'Things can stand on it.',
       uses && `It can ${uses.map((use) => DOES[use]).join(' and ')}.`,
     ]
@@ -128,6 +142,11 @@ const things = Object.entries(THINGS)
       .join(' ')
   })
   .join('\n')
+const named = (has) =>
+  Object.keys(THINGS)
+    .filter((name) => !THINGS[name].own && has(name))
+    .map((name) => `\`${name}\``)
+    .join(', ')
 
 export const roomDirections = ({ check, compare, text }) =>
   [
@@ -135,6 +154,9 @@ export const roomDirections = ({ check, compare, text }) =>
       .trimEnd()
       .replaceAll('\r\n', '\n')
       .replace('{things}', () => things)
+      .replace('{no colour}', () => named((name) => !hasColour(name)))
+      .replace('{wood}', () => named(hasWood))
+      .replace('{papers}', () => PAPERS.map((name) => `\`${name}\``).join(', '))
       .replace('{check}', () => check)
       .replace('{compare}', () => compare),
     `## Limits

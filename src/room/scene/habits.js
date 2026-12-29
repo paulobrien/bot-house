@@ -13,14 +13,16 @@ export const HABITS = {
   gaze: { x: 0.2, z: -1.85, face: Math.PI, long: 10 },
   cook: { x: 0, z: 0, face: 0, long: 22 },
   stroke: { x: 0.12, z: 1.22, face: -0.83, long: 5 },
+  /** Hands, and then teeth, turned round to show how well it does them. */
+  wash: { x: 0, z: 0, face: 0, turn: 0.75, long: 12 },
   /** Holding up a note, for whoever is looking. */
   note: { x: 0.55, z: 0.95, face: 0.75, long: 25 },
 }
-/** Those that it does by itself. The cat has to be there for `stroke`. */
-export const OWN_HABITS = ['water', 'read', 'sip', 'gaze', 'stroke', 'cook']
+/** Those that it does by itself, in a home that has what they need. */
+export const OWN_HABITS = ['water', 'read', 'sip', 'gaze', 'stroke', 'cook', 'wash', 'loo', 'bathe']
 
 /** How long it stays sitting before it gets up for a while, in seconds. */
-export const STINTS = { desk: 150, work: 100, nap: 50 }
+export const STINTS = { desk: 150, work: 100, nap: 50, loo: 16, bathe: 40 }
 
 const BED_HOURS = [22, 6]
 const OFFICE_HOURS = [9, 17]

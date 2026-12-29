@@ -13,7 +13,14 @@ import { makeSwing } from './tails.js'
 /** Everything that a character can be doing. A file knows only about `MODES`. */
 const DOING = new Set([...MODES, ...Object.keys(PLACES), ...Object.keys(HABITS), 'leave'])
 /** What to wear for what a file does not know about. The rest are dressed as if standing still. */
-const DRESSED = { desk: 'work', nap: 'work', leave: 'walk', arrive: 'walk' }
+const DRESSED = {
+  desk: 'work',
+  nap: 'work',
+  loo: 'work',
+  bathe: 'work',
+  leave: 'walk',
+  arrive: 'walk',
+}
 const CHEER = 2.6
 
 /** Frees everything a character drew, so that changing characters does not use more and more memory. */
@@ -250,12 +257,12 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     layout = next
     Object.assign(at, { place: null, then: null, path: [], s: 0, way: 1, edge: EDGE.made })
     at.off = { x: 0, y: 0, z: 0, face: 0 }
-    const from = door ? door.beyond : [layout.spots[0].x, layout.spots[0].z]
-    root.position.set(from[0], 0, from[1])
+    const from = door ? door.through.at(-1) : [layout.spots[0].x, layout.spots[0].z]
+    root.position.set(from[0], door?.through.at(-1)[2] ?? 0, from[1])
     at.heading = at.want = door ? door.face + Math.PI : 0.75
     enter(door ? 'arrive' : 'idle', now)
     if (!door) return
-    at.path = [door.before]
+    at.path = [...door.through.slice(0, -1).reverse(), door.before]
     at.face = at.heading
     at.next = now
   }
@@ -339,13 +346,14 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
         if (next !== 'idle') set(next, now)
       }
     } else if (at.mode === 'walk' || at.mode === 'leave' || at.mode === 'arrive') {
-      const [x, z] = at.path[0]
+      const [x, z, y = 0] = at.path[0]
       const [dx, dz] = [x - root.position.x, z - root.position.z]
       const left = Math.hypot(dx, dz)
       if (left < 0.03) {
         at.path.shift()
+        root.position.y = y
         if (!at.path.length && at.mode === 'leave') {
-          at.path = [[x, z]]
+          at.path = [[x, z, y]]
           gone?.(at.door)
         } else if (!at.path.length) {
           const came = at.mode === 'arrive'
@@ -355,7 +363,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
           if (PLACES[then]) settle(then, now)
           else enter(then ?? 'idle', now)
           if (came) at.next = now + 0.2
-          if (then === 'leave') at.path = [at.door.beyond]
+          if (then === 'leave') at.path = [...at.door.through]
         }
       } else {
         at.want = Math.atan2(dx, dz)
@@ -365,6 +373,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
         const step = Math.min(left, 0.55 * dt * Math.max(0, 1 - off))
         root.position.x += (dx / left) * step
         root.position.z += (dz / left) * step
+        root.position.y += ((y - root.position.y) / left) * step
         const s = Math.sin(now * 8)
         go.tilt = s * 0.075
         go.y = Math.abs(s) * 0.022
@@ -455,12 +464,14 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
       const { long, face, turn, high } = habitAt(at.mode)
       const right = hands[1]
       // Fetches something, turns round with it, and puts it back.
-      const has = turn === undefined || (t > 1.3 && t < long - 1.3)
+      const first = at.mode === 'wash' ? 4.5 : 1.3
+      const has = turn === undefined || (t > first && t < long - 1.3)
       at.want = turn !== undefined && has ? turn : face
       const fetching = turn !== undefined && !has
       if (fetching) {
         right.want = t > 0.4 && t < long - 0.3 ? 1 : 0
         right.goal.set(0.16, at.mode === 'read' ? 0.86 : (high ?? 0.56), 0.42)
+        if (at.mode === 'wash') right.goal.set(0.2, 0.84, 0.38)
       }
       if (at.mode === 'water') {
         pour = t > 1.2 && t < long - 1.2 ? 1 : 0
@@ -488,6 +499,27 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
           right.goal.y -= 0.1
           right.goal.z += fig.hand.deep + 0.07
         } else if (t > 6) showing = 'smile'
+      } else if (at.mode === 'wash') {
+        if (has) {
+          // Teeth, with great care
+          inUse = 'wash'
+          right.want = 1
+          right.goal.copy(fig.mouth)
+          right.goal.x += 0.11 + Math.sin(now * 17) * 0.025
+          right.goal.y -= 0.035
+          right.goal.z += fig.hand.deep + 0.02
+          go.tilt = Math.sin(now * 2.1) * 0.04
+          showing = Math.floor(t * 0.7) % 2 ? 'grin' : 'smile'
+        } else if (t > 0.5 && t < 3.6) {
+          // Hands first
+          for (const hand of hands) {
+            hand.want = 1
+            hand.goal.set(hand.side * (0.045 + Math.sin(now * 9) * 0.02), 0.84, 0.42)
+            hand.tap = Math.sin(now * 9 + hand.side) * 0.015
+          }
+          go.lean = 0.08
+          go.nod = 0.16
+        }
       } else if (at.mode === 'gaze') {
         go.look = Math.sin(now * 0.45) * 0.3
         go.nod = -0.06
@@ -524,6 +556,40 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
         showing = 'smile'
       }
       if (t > long) enter('idle', now)
+    } else if (at.mode === 'loo') {
+      // Catches up with its reading, swings its feet, and is then rather pleased.
+      const done = t > 11.5
+      if (t > 1 && !done) {
+        inUse = 'read'
+        for (const hand of hands) {
+          hand.want = 1
+          hand.goal.set(hand.side * 0.12, 0.66, 0.4)
+        }
+        go.nod = 0.12
+        go.look = Math.sin(now * 0.8) * 0.12
+        const strain = Math.sin(now * 0.9)
+        if (strain > 0.75) {
+          showing = 'surprised'
+          go.squash = 0.95 + Math.sin(now * 24) * 0.008
+          go.look = 0
+        }
+      }
+      if (done) {
+        showing = 'grin'
+        go.tilt = Math.sin(now * 5) * 0.05
+      }
+      go.footL = Math.max(0, Math.sin(now * 2.6)) * 0.035
+      go.footR = Math.max(0, -Math.sin(now * 2.6)) * 0.035
+    } else if (at.mode === 'bathe') {
+      // Splashes about, and then lies back.
+      const splash = Math.sin(now * 0.5) > 0.2
+      showing = splash ? 'smile' : 'asleep'
+      go.look = splash ? Math.sin(now * 0.7) * 0.3 : 0.1
+      go.nod = splash ? 0 : -0.08
+      // Both hands stay in front of it, inside the bath.
+      go.left = go.right = 0.12
+      go.leftX = 1.3 + (splash ? Math.max(0, Math.sin(now * 7)) * 0.4 : 0)
+      go.rightX = 1.3 + (splash ? Math.max(0, -Math.sin(now * 7)) * 0.4 : 0)
     } else if (at.mode === 'nap') {
       go.squash = 1 + Math.sin(now * 1.25) * 0.016
       showing = 'asleep'
@@ -628,7 +694,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
         lean: pose.lean + tip.rotation.x,
         tilt: pose.tilt,
         curl: {
-          armchair: at.place === 'work' || at.place === 'nap' ? seated : 0,
+          armchair: ['work', 'nap', 'loo', 'bathe'].includes(at.place) ? seated : 0,
           desk: at.place === 'desk' ? seated : 0,
           edge: at.place === 'sleep' ? seated * (1 - lying) : 0,
           lying,
@@ -731,6 +797,8 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     },
     /** The middle of the head, for the speech bubble and for taps. */
     head: (out) => tip.localToWorld(out.set(0, 0.95 - HIPS, 0)),
+    /** Its lap, for when that is nobody's business. */
+    seatOf: (out) => tip.localToWorld(out.set(0, 0.1, 0.2)),
     /** Throws its arms up, whatever it is doing, unless it is asleep. */
     cheer: (now) => (at.cheer = now),
     /** Where the chair at the desk is, and how high it is for whoever lives here. */

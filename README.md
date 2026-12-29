@@ -12,12 +12,13 @@ A small 3D room in your browser, with a character living in it who works, wander
 
 - **A character with a day of its own:** from nine to five it works at the desk, and the computer is off the rest of the time. Before and after that it uses a laptop in the armchair, and it sleeps from ten until six. In between it waters the plant, reads, has a drink, looks out of the window, strokes the cat or nods off. You can also ask it to work, sleep or dance.
 - **Characters from your assistant:** copy a prompt, send it to your assistant, and open the file it gives you.
-- **Your own rooms:** from one to three photos, your assistant can make a likeness of a room, or make one up. A home can have up to six rooms with doors between them. The character walks from one to another, and cooks if there is a kitchen.
+- **Your own rooms:** from one to three photos, your assistant can make a likeness of a room, or make one up. A home can have up to eight rooms, upstairs and down, with doors and stairs between them. The character walks from one to another, cooks if there is a kitchen, and has a bath if there is a bathroom. What it does on the toilet is blurred out.
+- **The whole house at once:** look into every room together, like a doll's house with the front open.
 - **Help to get it right:** the room checks each file, says in plain words what to fix, and saves a sheet of pictures for the assistant to compare with the original.
 - **Light that follows your clock,** or stays at day, evening or night.
 - **Windows with seasons,** which follow the date, or stay as you choose.
 - **Things to click:** the lamp, curtains, globe, record player and cat.
-- **A usual room to decorate:** walls, rug and picture, and whether there is a cat.
+- **A usual room to decorate:** walls, rug and picture, and a cat, a dog or neither.
 - **Music** for dancing, made in the browser.
 - **Nothing to sign in to:** your character and choices stay in your browser.
 
@@ -25,9 +26,9 @@ A small 3D room in your browser, with a character living in it who works, wander
 
 Animals, people and invented creatures all work, as long as they can stand on two legs. The cat, dog and wizard above are in [`tests/characters`](tests/characters), so you can open them and change them.
 
-![Two rooms side by side. A green study has a desk with Jolly at it, a bookcase, a door, an armchair, a round rug and a bed. A yellow kitchen has a door, green counters, a cooker, a red fridge, and a table with two chairs.](docs/images/rooms.png)
+![A house with its front open, on two floors. Upstairs are a tiled bathroom, a bedroom with flowered wallpaper, and a blue study where Jolly works at a desk. Downstairs are a green living room with a fire, a kitchen with a red fridge, and a hall with stairs and a dog.](docs/images/rooms.png)
 
-These two rooms come with it, to try or to start from.
+This house comes with it, to try or to start from.
 
 ## Get started
 
@@ -43,7 +44,7 @@ If your assistant cannot open web pages, use **Copy it with the directions** in 
 
 ### Make your own rooms
 
-1. Choose **Room**, then **Your own rooms**. To see what is possible first, choose **Try a study and a kitchen**.
+1. Choose **Room**, then **Your own rooms**. To see what is possible first, choose **Try a house**.
 2. Choose **Copy the prompt**, and send it to your assistant with one to three photos of a room. One that shows a corner is best. The directions ask it to leave out people, papers and family photos.
 3. Open the file it makes. If something does not fit or cannot be reached, the list says what to move. Copy that back to your assistant.
 4. Choose **Save a picture of the rooms** and send it, so that your assistant can compare it with your photos.
@@ -55,7 +56,7 @@ It is a likeness, not a copy. Only two walls of each room are drawn, so some thi
 - **Drag** to turn the room, and scroll or pinch to zoom. On a keyboard, press Tab to reach the room, then use the arrow keys, + and −. Home puts it back.
 - **Click the character** to say hello.
 - **Room** has your own rooms, the season, and the things you can click. For the usual room it has the walls, rug, picture and cat too.
-- **With more than one room,** choose where the character goes from the list beside **Room**, or click a door.
+- **With more than one room,** choose where the character goes from the list beside **Room**, or click a door. **Whole house** shows them all, and so does zooming out as far as you can. Click the room it is in to go back to it, or another to send it there.
 - **Pause** stops the drawing altogether. It starts paused if your device is set to reduce motion.
 - **Save the character** gives you its file, to use on another device. **Go back to Jolly** removes it.
 
@@ -136,7 +137,7 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 - A tail bends only if its part has `tail` in its name. A file made before December 2026 may hide its tail when sitting. To see it, ask your assistant to remove `when` from the tail.
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
-- Each room has two walls and up to four windows, and is from 3.5 to 7 metres each way. Things that your assistant makes from simple shapes are only to look at.
+- Each room has two walls and up to four windows, and is from 2 to 7 metres each way. Things that your assistant makes from simple shapes are only to look at.
 - The seasons are those of the northern half of the world, unless you choose one.
 - The things in the room can only be reached with a keyboard from the buttons under **Room**, not in the room itself.
 - On phones, tablets and slow computers it draws less finely, to run smoothly and save the battery.

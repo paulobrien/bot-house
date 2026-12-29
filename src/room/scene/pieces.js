@@ -240,7 +240,7 @@ export function addMore(make, o) {
       // Hung from where a ceiling would be.
       const up = 2.15
       add(rod(0.006, 0.95), dark, [0, up + 0.62, 0], it, { cast: false })
-      lampShade(it, [0, up, 0], [0.06, 0.26, 0.24])
+      lampShade(it, [0, up, 0], [0.06, 0.26, 0.24], t.colour)
       add(new THREE.SphereGeometry(0.05, 18, 12), bulbMat, [0, up - 0.05, 0], it, { cast: false })
       glowAt(t, up - 0.02, true, 0.34)
       touch('lamp', it.children[1], 0.05)
@@ -291,14 +291,16 @@ export function addMore(make, o) {
       const frame = paintOf(t, dark)
       const w = t.size[0]
       const h = w * 0.56
-      add(block(w, h, 0.035, 0.012), frame, [0, h / 2 + 0.07, 0], it)
+      const [y, z] = t.wall ? [0, 0.035] : [h / 2 + 0.07, 0]
+      add(block(w, h, 0.035, 0.012), frame, [0, y, z], it)
       add(
         new THREE.PlaneGeometry(w - 0.04, h - 0.04),
         mat({ color: '#26343b', roughness: 0.15 }),
-        [0, h / 2 + 0.07, 0.0185],
+        [0, y, z + 0.0185],
         it,
         { cast: false },
       )
+      if (t.wall) return void add(block(w * 0.4, h * 0.4, 0.03, 0.005), dark, [0, 0, 0.01], it)
       for (const s of [-1, 1])
         add(block(0.03, 0.07, 0.18, 0.008), frame, [s * w * 0.32, 0.035, 0], it)
     },
@@ -331,6 +333,8 @@ export function addMore(make, o) {
       add(block(w, 0.035, 0.22, 0.01), board, [0, -0.13, 0.11], it)
       for (const s of [-1, 1])
         add(block(0.02, 0.1, 0.16, 0.006), brass, [s * (w / 2 - 0.1), -0.19, 0.09], it)
+      // It has jars of its own only if nothing in the file stands on it.
+      if (t.holds) return
       const tints = ['#c96f4a', '#e3b65f', '#5f7f73', '#f0e6d2', '#8fb5a7', '#d8a48a']
       // Jars, bowls and books, as many as there is room for
       for (let x = -w / 2 + 0.1, i = 0; x < w / 2 - 0.06; i++) {
@@ -369,9 +373,9 @@ export function addMore(make, o) {
           it,
         )
       add(block(wide + 0.1, 0.07, 0.24, 0.012), frame, [0, high - 1 + 0.02, -0.08], it)
-      // It slides into the wall, so it is never in anybody's way.
+      // It slides into the wall, so it is never in anybody's way. An open doorway has none.
       const leaf = new THREE.Group()
-      it.add(leaf)
+      if (!t.open) it.add(leaf)
       const panel = paintOf(t, mat({ color: '#c98a5a', roughness: 0.6 }))
       add(block(wide - 0.03, high - 0.02, 0.05, 0.01), panel, [0, 0, -0.09], leaf)
       for (const [y, h] of [
@@ -383,12 +387,26 @@ export function addMore(make, o) {
       leaf.traverse((m) => moves.add(m))
       // A bit of passage beyond it
       const [long, back] = [0.62, -0.18]
-      const hall = new THREE.MeshBasicMaterial({ color: '#8a6b52', side: THREE.DoubleSide })
-      const step = new THREE.MeshBasicMaterial({ color: '#5d4534', side: THREE.DoubleSide })
-      const sheet = (w, h, m, at, turn) => add(new THREE.PlaneGeometry(w, h), m, at, it, { turn })
+      // Seen only through the door, as the end of a wall may not hide it
+      const seen = { stencilWrite: true, stencilRef: 8, stencilFunc: THREE.EqualStencilFunc }
+      const hall = new THREE.MeshBasicMaterial({ color: '#8a6b52', ...seen })
+      const step = new THREE.MeshBasicMaterial({ color: '#5d4534', ...seen })
+      const passage = new THREE.Group()
+      it.add(passage)
+      const sheet = (w, h, m, at, turn) =>
+        moves.add(add(new THREE.PlaneGeometry(w, h), m, at, passage, { turn }))
+      const mask = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: false,
+        stencilWrite: true,
+        stencilRef: 8,
+        stencilZPass: THREE.ReplaceStencilOp,
+      })
+      sheet(wide, high, mask, [0, 0, 0])
+      passage.children[0].renderOrder = -2
       sheet(wide, high, hall, [0, 0, back - long])
       for (const s of [-1, 1])
-        sheet(long, high, hall, [(s * wide) / 2, 0, back - long / 2], [0, Math.PI / 2, 0])
+        sheet(long, high, hall, [(s * wide) / 2, 0, back - long / 2], [0, (-s * Math.PI) / 2, 0])
       sheet(wide, long + 0.2, step, [0, -0.996, back - long / 2 + 0.1], [-Math.PI / 2, 0, 0])
       sheet(wide, long, hall, [0, high - 1, back - long / 2], [Math.PI / 2, 0, 0])
       const [a, b] = [hall.color.clone(), step.color.clone()]
@@ -399,6 +417,7 @@ export function addMore(make, o) {
       })
       ;(has.doors ??= []).push({
         thing: t,
+        passage,
         open: 0,
         slide(amount) {
           this.open = amount
@@ -408,7 +427,7 @@ export function addMore(make, o) {
       if (t.to) touch(`door:${t.to}`, it, 0)
     },
     made(t, it) {
-      shade(t, t.size[0] + 0.3, t.size[1] + 0.3, 0.32)
+      if (!t.wall && !(t.low > 1)) shade(t, t.size[0] + 0.3, t.size[1] + 0.3, 0.32)
       for (const {
         shape,
         size: [w, h, d],

@@ -8,7 +8,8 @@ import { HOME_FORMAT, HOME_LIMITS, readHome, usualHome } from '../src/room/scene
 import { roomDirections } from '../src/room/directions.js'
 import { writeHome } from '../src/room/scene/write.js'
 import { floorPlan, layoutOf } from '../src/room/scene/plan.js'
-import { KINDS } from '../src/room/scene/things.js'
+import { KINDS, PAPERS, hasColour, hasWood } from '../src/room/scene/things.js'
+import { houseOf } from '../src/room/scene/house.js'
 
 const root = path.join(import.meta.dirname, '..')
 const files = ['src/room/scene/homes', 'tests/homes'].flatMap((folder) =>
@@ -145,6 +146,128 @@ test('takes up to four windows, on either wall', () => {
   assert.match(home([...windows.slice(1), { ...windows[1] }]).problems.join(), /same place/)
 })
 
+const flat = (level, things, more) => ({ name: `L${level}`, level, things, ...more })
+const both = (a, b) => readHome({ format: HOME_FORMAT, rooms: [a, b] })
+const stairs = (to, more) => ({ is: 'stairs', at: [1.5, 0.55], turn: 90, to, ...more })
+test('stairs go up from one level and down from the next', () => {
+  const { home: two, problems } = both(
+    flat(0, [stairs('L1'), { is: 'armchair', at: [3, 4] }]),
+    flat(1, [stairs('L0', { at: [3, 0.55], turn: -90 })]),
+  )
+  assert.deepEqual(problems, [])
+  const [up, down] = two.rooms.map((room) => layoutOf(room).doors[0])
+  assert.equal(up.thing.down, undefined)
+  assert.equal(down.thing.down, true)
+  assert.ok(up.through.at(-1)[2] > 1 && down.through.at(-1)[2] < -1)
+  const { at, size } = houseOf(two.rooms)
+  assert.ok(at.get(two.rooms[1]).y > 3.1)
+  assert.deepEqual([size[0], size[2]], [6, 6])
+})
+for (const [what, a, b, message] of [
+  [
+    'stairs on the level',
+    flat(0, [stairs('L1')]),
+    flat(1, [stairs('L0')], { level: 0 }),
+    /one level/,
+  ],
+  [
+    'stairs two levels up',
+    flat(0, [stairs('L2')]),
+    flat(2, [stairs('L0')]),
+    /one level up or down/,
+  ],
+  ['stairs one way', flat(0, [stairs('L1')]), flat(1, []), /needs stairs back to "L0"/],
+  [
+    'a door upstairs',
+    flat(0, [{ is: 'door', wall: 'left', at: [3, 0], to: 'L1' }]),
+    flat(1, [{ is: 'door', wall: 'left', at: [3, 0], to: 'L0' }]),
+    /on another level. Use stairs/,
+  ],
+  [
+    'a rug over a hole',
+    flat(0, [stairs('L1')]),
+    flat(1, [stairs('L0'), { is: 'rug', at: [2, 1.6] }]),
+    /lies over the stairs/,
+  ],
+  ['no way up', flat(0, [chair]), flat(1, []), /no door or stairs lead here/],
+  ['half a level', flat(0, []), flat(1, [], { level: 0.5 }), /"level" has to be a whole number/],
+])
+  test(`says what is wrong with ${what}`, () => {
+    const { problems } = both(a, b)
+    assert.ok(
+      problems.some((problem) => message.test(problem)),
+      problems.join('\n'),
+    )
+  })
+
+test('refuses a colour or a wood that would make no difference', () => {
+  for (const [is, { wall, own }] of Object.entries(KINDS)) {
+    if (own) continue
+    const thing = { is, at: wall ? [3, 1.7] : [3, 3.4], ...(wall && { wall: 'left' }) }
+    for (const [name, has] of [
+      ['colour', hasColour(is)],
+      ['wood', hasWood(is)],
+    ]) {
+      const { problems } = home([{ ...thing, [name]: '#336699' }])
+      assert.equal(
+        problems.some((problem) => problem.includes(`"${name}", which it cannot`)),
+        !has,
+        `${is}: ${name}`,
+      )
+    }
+  }
+  const rug = { is: 'rug', at: [3, 3], colour: '#336699' }
+  assert.equal(home([rug]).home.rooms[0].things[1].pattern, 'plain')
+  assert.match(home([{ ...rug, pattern: 'rings' }]).problems.join(), /only for the "plain"/)
+})
+
+test('hangs things on a wall, and stands small ones on a shelf', () => {
+  const towel = {
+    is: 'made',
+    id: 'towel',
+    wall: 'left',
+    at: [4, 1.2],
+    parts: [{ shape: 'box', size: [0.5, 0.6, 0.04], at: [0, -0.3, 0.05] }],
+  }
+  const shelf = { is: 'shelf', wall: 'back', at: [1, 1.7] }
+  const things = [
+    towel,
+    { is: 'tv', wall: 'left', at: [2, 1.6] },
+    shelf,
+    { is: 'vase', on: 'shelf' },
+  ]
+  const { home: made, problems } = home(things)
+  assert.deepEqual(problems, [])
+  const vase = made.rooms[0].things.find(({ is }) => is === 'vase')
+  assert.ok(vase.y > 1.5 && vase.y < 1.7)
+  const thick = [{ shape: 'box', size: [0.5, 0.6, 1], at: [0, 0, 0] }]
+  assert.match(home([{ ...towel, parts: thick }]).problems.join(), /into the wall/)
+  const tall = { is: 'wardrobe', at: [0.35, 4], turn: 90 }
+  assert.match(
+    home([{ is: 'cupboard', wall: 'left', at: [4, 1.7] }, tall]).problems.join(),
+    /same place/,
+  )
+  assert.match(
+    home([{ is: 'tv', wall: 'left', at: [2, 1.6], turn: 9 }]).problems.join(),
+    /cannot have "turn"/,
+  )
+})
+
+test('takes a small bathroom, where everything can be used', () => {
+  const things = [
+    { is: 'bath', at: [0.42, 2.1], turn: 90, wide: 1.6 },
+    { is: 'toilet', at: [2.05, 2.1], turn: -90 },
+    { is: 'basin', at: [2.15, 1.25], turn: -90, wide: 0.45 },
+    { is: 'door', wall: 'back', at: [1.85, 0], to: 'L0' },
+  ]
+  const { home: small, problems } = both(
+    flat(0, [chair, { is: 'door', wall: 'left', at: [3, 0], to: 'B' }]),
+    { name: 'B', size: [2.4, 3], things },
+  )
+  assert.deepEqual(problems, [])
+  assert.deepEqual([...layoutOf(small.rooms[1]).uses.keys()].sort(), ['bathe', 'loo', 'wash'])
+})
+
 test('takes names in other alphabets', () => {
   for (const name of ['बैठक', 'غُرْفَة', '客厅', 'lamp_1'])
     assert.deepEqual(home([{ is: 'stool', id: name, at: [1, 3] }], { name }).problems, [], name)
@@ -153,7 +276,7 @@ test('takes names in other alphabets', () => {
 test('refuses what is nested too deeply, and answers a crowded file quickly', () => {
   let deep = 1
   for (let i = 0; i < 20_000; i++) deep = [deep]
-  assert.match(readHome({ format: HOME_FORMAT, rooms: deep }).problems[0], /too long|1 to 6 rooms/)
+  assert.match(readHome({ format: HOME_FORMAT, rooms: deep }).problems[0], /too long|1 to 8 rooms/)
   const rooms = Array.from({ length: 6 }, (_, k) => ({
     name: `R${k}`,
     size: [7, 7],
@@ -270,7 +393,8 @@ test('the watering can is over the pot, and nobody stands in it', () => {
 })
 
 test('every kind can be put in a room, and the plan shows it', () => {
-  for (const [is, { wall, own }] of Object.entries(KINDS)) {
+  for (const [is, { wall, own, home: from }] of Object.entries(KINDS)) {
+    assert.ok(!from || KINDS[is].uses, is)
     const thing = {
       is,
       at: wall ? [3, is === 'lights' ? 2.9 : 1.7] : [3, 3.4],
@@ -290,9 +414,10 @@ test('the directions for rooms explain every kind, and their examples are right'
     text: readFileSync(path.join(root, 'src/room/rooms.md'), 'utf8'),
   })
   for (const is of Object.keys(KINDS)) assert.ok(text.includes(`\`${is}\``), is)
-  assert.doesNotMatch(text, /\{(things|check|compare)\}/)
+  assert.doesNotMatch(text, /\{(things|check|compare|wood|papers|no colour)\}/)
   const examples = [...text.matchAll(/```json\n(.*?)```/gs)].map(([, json]) => JSON.parse(json))
   assert.equal(examples.length, 3)
+  for (const name of PAPERS) assert.ok(text.includes(`\`${name}\``), name)
   for (const example of examples)
     assert.deepEqual((example.format ? readHome(example) : home([example])).problems, [])
 })

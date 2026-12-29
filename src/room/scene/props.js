@@ -123,6 +123,23 @@ function note() {
   return bunch(spot(box(0.25, 0.172, 0.01), paper, [0, 0.1, 0.035], [0, 0, -0.08]))
 }
 
+/** A toothbrush, with rather a lot on it. */
+function brush() {
+  const foam = plain('#ffffff', { roughness: 0.4 })
+  return bunch(
+    spot(
+      new THREE.CylinderGeometry(0.008, 0.01, 0.2, 14),
+      plain('#c4603c'),
+      [-0.045, 0.03, 0.05],
+      [0, 0, PI / 2],
+    ),
+    spot(box(0.055, 0.03, 0.022), foam, [-0.12, 0.03, 0.036]),
+    ...[-0.1, -0.125, -0.145].map((x, i) =>
+      spot(new THREE.SphereGeometry(0.014 + i * 0.003, 12, 8), foam, [x, 0.035 + i * 0.006, 0.03]),
+    ),
+  )
+}
+
 /** A wooden spoon, for the pan. */
 function spoon() {
   const wood = plain('#c08a52')
@@ -135,7 +152,14 @@ function spoon() {
 /** Things to carry, each put where the hands are. Only what is in use is shown. */
 export function makeProps() {
   const water = wateringCan()
-  const all = { water: water.object, read: openBook(), sip: mug(), note: note(), cook: spoon() }
+  const all = {
+    water: water.object,
+    read: openBook(),
+    sip: mug(),
+    note: note(),
+    cook: spoon(),
+    wash: brush(),
+  }
   const amounts = Object.fromEntries(Object.keys(all).map((name) => [name, 0]))
   const object = bunch(...Object.values(all))
   const middle = new THREE.Vector3()

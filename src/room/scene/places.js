@@ -70,6 +70,21 @@ export const PLACES = {
   // `out` is where the character is standing again on the way out, and `slow` where it stops for a stretch.
   work: line([...armchair, { at: 2.35, lap: 1 }], { out: 0.45 }),
   nap: line([...armchair, { at: 2.6, tilt: 0.05 }], { out: 0.45 }),
+  loo: line([...armchair, { at: 2.3 }], { out: 0.45 }),
+  // Measured from the middle of the bath: in over the side, then round to face the taps.
+  bathe: line(
+    [
+      { at: 0, x: 0.3, z: 0.84 },
+      { at: 0.45 },
+      { at: 0.7, squash: 0.88, lean: 0.14, back: 0.6 },
+      { at: 1.3, z: 0.02, y: 0.06, bend: 1.42, squash: 0.94, lean: 0, back: 0, up: 0.9, arc: 0.55 },
+      { at: 1.55, squash: 1.04, up: 0.2, y: -0.05 },
+      { at: 1.8, squash: 1, up: 0 },
+      { at: 2.7, face: -Math.PI / 2 },
+      { at: 3.2, tip: -0.12, tuck: 0.4 },
+    ],
+    { out: 0.45 },
+  ),
   // There is no room to get in at the desk, so the chair faces the other way, then turns and rolls.
   desk: line(
     [

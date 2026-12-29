@@ -5,10 +5,11 @@ import { EDGE, blanketAt } from './bed.js'
 import { POSTERS, RUGS } from './decor.js'
 import { makeOutside } from './outside.js'
 import * as P from './paint.js'
-import { makeCat } from './pet.js'
+import { addFittings } from './fittings.js'
+import { makeCat, makeDog } from './pet.js'
 import { addMore } from './pieces.js'
 import { CHAIR } from './places.js'
-import { frameOf, layoutOf } from './plan.js'
+import { frameOf, layoutOf, turnBy } from './plan.js'
 import { DOOR, HIGH as H, KINDS } from './things.js'
 import { makeChair, makeConfetti } from './props.js'
 import { sheet } from './shapes.js'
@@ -16,7 +17,7 @@ import { sheet } from './shapes.js'
 const RAD = Math.PI / 180
 
 /** Builds a room from its file, with its furniture and lights. `clock` gives the time as `{ hours, minutes }`. */
-export function makeStage(renderer, clock, room, environment) {
+export function makeStage(renderer, clock, room, environment, { shadows = 2048 } = {}) {
   const [W, D] = room.size
   const scene = new THREE.Scene()
   scene.environment = environment
@@ -102,9 +103,46 @@ export function makeStage(renderer, clock, room, environment) {
   const inUse = (mode, t) => (layoutOf(room).uses.get(mode)?.thing ?? t) === t
 
   // ---- The shell ----
-  add(block(W + 0.36, 0.3, D + 0.36, 0.03), walnut, [-0.0, -0.158, 0])
+  const wells = room.things.filter((t) => t.down)
+  /** A flat shape with the holes that stairs go down through. It is drawn standing up, and then laid flat. */
+  const pierced = (w, d) => {
+    const [x, z] = [w / 2, d / 2]
+    const shape = new THREE.Shape()
+    shape.moveTo(-x, -z).lineTo(x, -z).lineTo(x, z).lineTo(-x, z).closePath()
+    for (const t of wells) {
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([a, b]) => {
+        const [dx, dz] = turnBy([(a * t.size[0]) / 2, (b * t.size[1]) / 2], t.angle)
+        const kept = (v, long) => Math.min(long / 2 - 0.004, Math.max(0.004 - long / 2, v))
+        return new THREE.Vector2(kept(t.x + dx, W), -kept(t.z + dz, D))
+      })
+      shape.holes.push(new THREE.Path(corners))
+    }
+    return shape
+  }
+  const flooring = () => {
+    if (!wells.length) return new THREE.PlaneGeometry(W, D)
+    const g = new THREE.ShapeGeometry(pierced(W, D))
+    const { uv, position } = g.attributes
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, position.getX(i) / W + 0.5, position.getY(i) / D + 0.5)
+    return g
+  }
+  if (wells.length)
+    add(
+      new THREE.ExtrudeGeometry(pierced(W + 0.36, D + 0.36), { depth: 0.3, bevelEnabled: false }),
+      walnut,
+      [0, -0.308, 0],
+      scene,
+      { turn: [-Math.PI / 2, 0, 0] },
+    )
+  else add(block(W + 0.36, 0.3, D + 0.36, 0.03), walnut, [-0.0, -0.158, 0])
   add(
-    new THREE.PlaneGeometry(W, D),
+    flooring(),
     room.floor.kind === 'boards' && !room.floor.colour
       ? mat({ map: P.floor(), roughness: 0.55 })
       : mat({
@@ -124,6 +162,16 @@ export function makeStage(renderer, clock, room, environment) {
     }
     return paints.get(colour)
   }
+  /** The wallpaper of a wall, or null if it is only painted. */
+  const { pattern, second, only } = room.walls
+  const papers = new Map()
+  const paperOf = (name) => {
+    if (pattern === 'plain' || (only && only !== name)) return null
+    const colour = room.walls[name]
+    if (!papers.has(colour))
+      papers.set(colour, mat({ map: P.wallpaper(pattern, colour, second), roughness: 0.95 }))
+    return papers.get(colour)
+  }
   /** Things in a wall are made for the back one, and turned round for the left one. */
   const sides = {
     back: { long: W, far: D / 2, x: (along) => along - W / 2, object: group(0, 0, 0) },
@@ -132,8 +180,9 @@ export function makeStage(renderer, clock, room, environment) {
   const openings = room.things.filter((t) => t.is === 'window' || t.is === 'door')
   for (const [name, { long, far, x, object }] of Object.entries(sides)) {
     const holes = openings.filter((t) => t.wall === name)
-    const wallMat = wallOf(room.walls[name])
-    if (name === 'left' && !holes.length)
+    const paper = paperOf(name)
+    const wallMat = paper ?? wallOf(room.walls[name])
+    if (name === 'left' && !holes.length && !paper)
       add(block(0.18, H, D + 0.18, 0.015), wallMat, [-W / 2 - 0.09, H / 2, -0.09])
     else {
       const wall = new THREE.Shape()
@@ -175,7 +224,10 @@ export function makeStage(renderer, clock, room, environment) {
       // The paint does not repeat without a seam, so the seam goes behind the window or off the end.
       const over = holes.some((t) => t.is === 'window' && Math.abs(x(t.along)) < t.size[0] / 2)
       const [start, across] = over ? [0, 5] : [long / 2, long + 0.4]
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + start) / across, uv.getY(i) / 5)
+      // Wallpaper does repeat, and is the same size on every wall.
+      for (let i = 0; i < uv.count; i++)
+        if (paper) uv.setXY(i, uv.getX(i) / P.PAPER, uv.getY(i) / P.PAPER)
+        else uv.setXY(i, (uv.getX(i) + start) / across, uv.getY(i) / 5)
       add(shape, wallMat, [0, 0, -far - 0.18], object)
     }
     // Skirting, up to each side of a door
@@ -203,6 +255,8 @@ export function makeStage(renderer, clock, room, environment) {
   // The sun comes in through the wall with the largest one, and only that one shows it.
   const windowed = sides[panes[0]?.wall ?? 'back']
   const outsides = []
+  const blinds = []
+  const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   const curtained = []
   for (const pane of panes) {
     const { object, far, x } = sides[pane.wall]
@@ -220,6 +274,33 @@ export function makeStage(renderer, clock, room, environment) {
     outsides.push(
       makeOutside(object, hole, -far, { number: outsides.length + 1, like: outsides[1] }),
     )
+    if (pane.blind) {
+      const [w, h] = [hole.w - 0.14, hole.h - 0.1]
+      const top = hole.y + hole.h / 2 - 0.05
+      add(rod(0.03, w), cream, [hole.x, top - 0.02, -far + 0.02], object, {
+        turn: [0, 0, Math.PI / 2],
+      })
+      const cloth = add(
+        new THREE.PlaneGeometry(w, h).translate(0, -h / 2, 0),
+        mat({ color: pane.blind, side: THREE.DoubleSide, roughness: 1 }),
+        [hole.x, top, -far + 0.02],
+        object,
+      )
+      const bar = add(block(w + 0.02, 0.035, 0.02, 0.008), cream, [hole.x, 0, -far + 0.02], object)
+      blinds.push({ cloth, bar, top, high: h })
+      // The space that it can hang in
+      const all = add(
+        new THREE.BoxGeometry(hole.w, hole.h, 0.12),
+        hidden,
+        [hole.x, hole.y, -far],
+        object,
+        {
+          cast: false,
+        },
+      )
+      all.receiveShadow = false
+      touch('curtains', all, 0)
+    }
     if (pane.curtains)
       curtained.push({
         wall: pane.wall,
@@ -299,6 +380,10 @@ export function makeStage(renderer, clock, room, environment) {
   /** Moves the curtains: to 1 when they are closed. */
   function curtains(closed, amount) {
     drawn += ((closed ? 1 : 0) - drawn) * amount
+    for (const { cloth, bar, top, high } of blinds) {
+      cloth.scale.y = 0.2 + drawn * 0.8
+      bar.position.y = top - high * cloth.scale.y
+    }
     for (const { drape, side, middle, wide } of drapes) {
       // The outer edge stays where it is.
       drape.scale.x = 1 + (drawn * 1.85 * wide) / 1.9
@@ -471,15 +556,20 @@ export function makeStage(renderer, clock, room, environment) {
       )
     },
     desk(t, it) {
-      shade(t, 2.5, 1.25)
+      const half = t.size[0] / 2
+      shade(t, t.size[0] + 0.6, 1.25)
       const used = inUse('desk', t)
       if (used) has.desk = it
       const body = woodOf(t, oak)
-      add(block(0.8, 0.045, 1.9, 0.018), body, [0, 0.62, 0], it)
+      const paint = t.colour ? mat({ color: t.colour, roughness: 0.6 }) : body
+      add(block(0.8, 0.045, t.size[0], 0.018), paint, [0, 0.62, 0], it)
       for (const x of [-0.32, 0.32])
-        for (const z of [-0.85, 0.85]) add(rod(0.018, 0.6, 0.028), body, [x, 0.3, z], it)
-      add(block(0.6, 0.15, 0.46, 0.015), body, [-0.04, 0.53, 0.55], it)
-      add(new THREE.SphereGeometry(0.016, 14, 10), brass, [0.27, 0.53, 0.55], it)
+        for (const z of [0.1 - half, half - 0.1]) add(rod(0.018, 0.6, 0.028), body, [x, 0.3, z], it)
+      // A narrow desk has a narrow drawer, to leave room for knees.
+      const drawer = half < 0.8 ? 0.28 : 0.46
+      const along = half - 0.17 - drawer / 2
+      add(block(0.6, 0.15, drawer, 0.015), paint, [-0.04, 0.53, along], it)
+      add(new THREE.SphereGeometry(0.016, 14, 10), brass, [0.27, 0.53, along], it)
       has.screenArt ??= P.dashboard(clock)
       add(block(0.035, 0.56, 0.86, 0.02), dark, [-0.17, 1.06, -0.05], it)
       const screen = add(
@@ -502,11 +592,11 @@ export function makeStage(renderer, clock, room, environment) {
             { cast: false },
           )
       mug(it, [0.12, 0.645, 0.32], '#5f7f73')
-      // An open notebook and pencil
+      // An open notebook and pencil, if there is room
       const book = new THREE.Group()
       book.position.set(0.1, 0.65, 0.62)
       book.rotation.y = 0.2
-      it.add(book)
+      if (half > 0.83) it.add(book)
       const page = mat({
         map: P.paint(256, 256, (c, w, h) => {
           c.fillStyle = '#fffaf0'
@@ -583,14 +673,14 @@ export function makeStage(renderer, clock, room, environment) {
       shade(t, t.size[0] + 0.6, 0.95)
       const tall = t.size[2]
       const half = t.size[0] / 2
-      const body = woodOf(t, oak)
+      const body = t.colour ? mat({ color: t.colour, roughness: 0.6 }) : woodOf(t, oak)
       const levels = Math.round((tall - 0.09) / 0.515)
       const step = levels === 4 && tall === 2.15 ? 0.515 : (tall - 0.09) / levels
       for (const z of [-half + 0.02, half - 0.02])
         add(block(0.38, tall, 0.04, 0.01), body, [0, tall / 2, z], it)
       add(
         block(0.02, tall - 0.06, half * 2 - 0.06, 0.005),
-        t.wood ? body : mat({ map: P.wood(28, 47) }),
+        t.wood || t.colour ? body : mat({ map: P.wood(28, 47) }),
         [-0.18, tall / 2, 0],
         it,
       )
@@ -691,14 +781,19 @@ export function makeStage(renderer, clock, room, environment) {
       shade(t, 0.5, 0.5)
       add(rod(0.15, 0.03), metal, [0, 0.015, 0], it)
       add(rod(0.013, 1.72), metal, [0, 0.87, 0], it)
-      lampShade(it, [0, 1.76, 0], [0.17, 0.27, 0.34], t)
+      lampShade(it, [0, 1.76, 0], [0.17, 0.27, 0.34])
       glowAt(t, 1.72, true)
 
       touch('lamp', it.children.at(-1), 0.05)
     },
     'side-table'(t, it) {
       shade(t, 0.75, 0.75)
-      add(rod(0.26, 0.03), woodOf(t, walnut), [0, 0.48, 0], it)
+      add(
+        rod(0.26, 0.03),
+        t.colour ? mat({ color: t.colour, roughness: 0.6 }) : woodOf(t, walnut),
+        [0, 0.48, 0],
+        it,
+      )
       add(rod(0.022, 0.46), woodOf(t, walnut), [0, 0.24, 0], it)
       add(rod(0.17, 0.025), woodOf(t, walnut), [0, 0.013, 0], it)
       const cup = mug(it, [0.06, 0.495, 0.08], '#f3ead9')
@@ -826,15 +921,21 @@ export function makeStage(renderer, clock, room, environment) {
       }
     },
     cat(t) {
-      const cat = makeCat()
-      cat.root.position.set(t.x, 0.024, t.z)
-      // It was drawn facing a little to one side.
-      cat.root.rotation.y += t.angle
-      if (inUse('stroke', t)) has.cat = cat
-      scene.add(cat.root)
-      cat.root.traverse((m) => moves.add(m))
-      touch('cat', cat.root)
+      pet(t, makeCat({ coat: t.colour, pale: t.second }))
     },
+    dog(t) {
+      pet(t, makeDog({ coat: t.colour, pale: t.second }))
+    },
+  }
+  function pet(t, cat) {
+    cat.root.position.set(t.x, 0.024, t.z)
+    // A cat was drawn facing a little to one side.
+    cat.root.rotation.y += t.angle
+    const stroked = layoutOf(room).uses.get('stroke')?.thing === t
+    ;(has.pets ??= []).push({ is: t.is, pet: cat, stroked })
+    scene.add(cat.root)
+    cat.root.traverse((m) => moves.add(m))
+    touch(t.is, cat.root)
   }
   const BN = 60
   const shadeMat = mat({
@@ -849,23 +950,32 @@ export function makeStage(renderer, clock, room, environment) {
     emissive: '#ffc26b',
     emissiveIntensity: 0,
   })
-  const lampShade = (parent, at, [top, bottom, high]) =>
-    add(new THREE.CylinderGeometry(top, bottom, high, 48, 1, true), shadeMat, at, parent, {
+  const shades = [shadeMat]
+  const lampShade = (parent, at, [top, bottom, high], colour) => {
+    let material = shadeMat
+    if (colour) {
+      material = shadeMat.clone()
+      material.color.set(colour)
+      material.emissive.set(colour)
+      shades.push(material)
+    }
+    return add(new THREE.CylinderGeometry(top, bottom, high, 48, 1, true), material, at, parent, {
       cast: false,
     })
+  }
   /** The brightest lamp in the room is the one that lights it. */
   const lit = { at: null, best: -1 }
-  function glowAt(t, up, strong = false, power = strong ? 1 : 0.6) {
+  function glowAt(t, up, strong = false, power = strong ? 1 : 0.6, out = 0.13) {
     const score = strong ? 2 : 1
     if (score <= lit.best) return
     lit.best = score
     lit.power = power
     // A little towards the middle, so that it is not inside its own stand.
-    const inwards = new THREE.Vector3(-t.x, 0, -t.z).normalize().multiplyScalar(0.13)
+    const inwards = new THREE.Vector3(-t.x, 0, -t.z).normalize().multiplyScalar(out)
     lit.at = new THREE.Vector3(t.x + inwards.x, (t.y ?? 0) + up, t.z + inwards.z)
   }
   const facing = (t) => new THREE.Vector3(Math.sin(t.angle), 0, Math.cos(t.angle))
-  addMore(make, {
+  const kit = {
     THREE,
     P,
     add,
@@ -891,8 +1001,11 @@ export function makeStage(renderer, clock, room, environment) {
     dark,
     bulbMat,
     scene,
-  })
-  for (const t of room.things) if (t.is !== 'window') make[t.is](t, t.is === 'cat' ? null : put(t))
+  }
+  addMore(make, kit)
+  addFittings(make, kit)
+  for (const t of room.things)
+    if (t.is !== 'window') make[t.is](t, ['cat', 'dog'].includes(t.is) ? null : put(t))
 
   let lain = ''
   function drawBlanket({ edge, body, legs, high, shift = 0 }, t) {
@@ -940,6 +1053,13 @@ export function makeStage(renderer, clock, room, environment) {
     return { chair, desk }
   })
   const seat = chairs.find(({ desk }) => inUse('desk', desk))?.chair ?? null
+  /** Puts the chair at the desk back where it was found. */
+  const rest = () => {
+    for (const { chair, desk } of chairs) {
+      const [x, z] = frameOf(desk).point(CHAIR.x, CHAIR.z)
+      chair.put({ x, z, turn: frameOf(desk).face(CHAIR.face), high: CHAIR.y + 0.2, behind: 0.02 })
+    }
+  }
   const confetti = makeConfetti()
   scene.add(confetti.object)
   for (const { chair } of chairs) {
@@ -950,6 +1070,7 @@ export function makeStage(renderer, clock, room, environment) {
   // Draws everything that never moves in as few pieces as possible.
   scene.updateMatrixWorld(true)
   for (const { drape } of drapes) moves.add(drape)
+  for (const { cloth, bar } of blinds) moves.add(cloth).add(bar)
   const things = touchable.map(([name, object, spare]) => {
     const box = new THREE.Box3()
     if (Array.isArray(object)) for (const each of object) box.expandByObject(each)
@@ -985,8 +1106,8 @@ export function makeStage(renderer, clock, room, environment) {
   key.position.set(5.5, 7.5, 6)
   key.castShadow = true
   for (const [light, size] of [
-    [sun, 2048],
-    [key, 2048],
+    [sun, shadows],
+    [key, shadows],
   ]) {
     light.shadow.mapSize.set(size, size)
     Object.assign(light.shadow.camera, {
@@ -1004,7 +1125,6 @@ export function makeStage(renderer, clock, room, environment) {
   }
   // Keeps the sun out, except through the windows. It stands behind the back wall, so that it is in
   // the way of no other light.
-  const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   for (const [w, h, x, y] of [
     [24, 9, 0, H + 4.5],
     [9, H, windowed.long / 2 + 4.5, H / 2],
@@ -1144,7 +1264,7 @@ export function makeStage(renderer, clock, room, environment) {
     fromScreen.intensity = now.screen
     fill.intensity = now.fill
     bulbMat.emissiveIntensity = now.bulbs
-    shadeMat.emissiveIntensity = now.lamp
+    for (const shade of shades) shade.emissiveIntensity = now.lamp
     renderer.toneMappingExposure = now.exposure
     outside.show(time, amount)
     for (const run of extra) run(time, now)
@@ -1180,6 +1300,7 @@ export function makeStage(renderer, clock, room, environment) {
     curtains,
     pinUp,
     seat,
+    rest,
     confetti,
     things,
   }

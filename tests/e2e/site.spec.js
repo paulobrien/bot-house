@@ -168,13 +168,13 @@ test('gives assistants a prompt, the directions and the checker', async ({ page,
 test('opens rooms, goes from one to another, keeps them, and goes back', async ({ page }) => {
   await expect(page.getByLabel('Which room')).toBeHidden()
   const panel = await openRooms(page)
-  await panel.getByRole('button', { name: 'Try a study and a kitchen' }).click()
-  await expect(panel.getByText('Study and Kitchen: ready.')).toBeVisible()
+  await panel.getByRole('button', { name: 'Try a house' }).click()
+  await expect(panel.getByText('Study: ready.')).toBeVisible()
   await panel.getByRole('button', { name: 'Close' }).click()
   await page.getByLabel('Which room').selectOption('Kitchen')
   await page.getByRole('button', { name: 'Room', exact: true }).click()
-  // The kitchen has a lamp and curtains, but no globe or cat.
-  await expect(page.getByRole('button', { name: 'Close the curtains' })).toBeVisible()
+  // The kitchen has a lamp, but no globe or cat.
+  await expect(page.getByRole('button', { name: 'lamp' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Spin the globe' })).toBeHidden()
   await expect(page.getByLabel('Walls')).toBeHidden()
 
@@ -189,12 +189,33 @@ test('opens rooms, goes from one to another, keeps them, and goes back', async (
 
 test('has it walk through the door to another room', async ({ page }) => {
   const panel = await openRooms(page)
-  await panel.getByRole('button', { name: 'Try a study and a kitchen' }).click()
+  await panel.getByRole('button', { name: 'Try a house' }).click()
   await panel.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Play' }).click()
   await page.getByLabel('Which room').selectOption('Kitchen')
   await page.getByRole('button', { name: 'Room', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Spin the globe' })).toBeHidden({ timeout: 80_000 })
+})
+
+test('shows the whole house, keeps that, and goes back in to a room', async ({ page }) => {
+  const whole = page.getByRole('button', { name: 'Whole house' })
+  await expect(whole).toBeHidden()
+  const panel = await openRooms(page)
+  await panel.getByRole('button', { name: 'Try a house' }).click()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close-up' }).click()
+  await whole.click()
+  await expect(whole).toHaveAttribute('aria-pressed', 'true')
+
+  await page.reload()
+  await expect(page.locator('#loading')).toBeHidden()
+  await expect(whole).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#view').focus()
+  for (let i = 0; i < 12; i++) await page.keyboard.press('+')
+  await expect(whole).toHaveAttribute('aria-pressed', 'false')
+  await whole.click()
+  await page.getByRole('button', { name: 'Close-up' }).click()
+  await expect(whole).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('says what is wrong with a rooms file, and keeps the rooms it had', async ({ page }) => {

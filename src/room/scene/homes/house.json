@@ -1,0 +1,188 @@
+{
+  "format": "botdeck-home/1",
+  "rooms": [
+    {
+      "name": "Living room",
+      "size": [5, 4.4],
+      "walls": { "colour": "#8fa79a", "second": "#a3b8ac", "pattern": "leaves", "only": "back" },
+      "floor": { "kind": "herringbone" },
+      "things": [
+        { "is": "fireplace", "at": [2.2, 0.2], "wide": 1.4 },
+        { "is": "vase", "on": "fireplace", "at": [-0.5, 0], "colour": "#e3b65f" },
+        { "is": "books", "on": "fireplace", "at": [0.45, 0] },
+        { "is": "mirror", "wall": "back", "at": [2.2, 1.95], "wide": 1, "high": 1 },
+        { "is": "bookcase", "at": [0.75, 0.24], "wide": 1.1, "colour": "#efe6d6" },
+        { "is": "door", "wall": "back", "at": [4.3, 0], "to": "Kitchen", "open": true },
+        { "is": "window", "wall": "left", "at": [2.4, 1.7], "wide": 1.8, "curtains": "#c96f4a" },
+        { "is": "radiator", "wall": "left", "at": [2.4, 0.42], "wide": 1.2, "high": 0.5 },
+        { "is": "rug", "at": [2.6, 2.2], "wide": 2.4, "pattern": "rings" },
+        { "is": "sofa", "at": [0.8, 2.6], "turn": 90, "colour": "#c96f4a" },
+        {
+          "is": "table",
+          "at": [2.6, 2.5],
+          "wide": 0.9,
+          "deep": 0.55,
+          "high": 0.36,
+          "wood": "walnut"
+        },
+        { "is": "record-player", "on": "table" },
+        { "is": "armchair", "at": [4.2, 2.6], "turn": -70 },
+        { "is": "plant", "at": [0.45, 3.95], "high": 1.1 },
+        { "is": "lamp", "at": [3.3, 0.4] }
+      ]
+    },
+    {
+      "name": "Kitchen",
+      "size": [4.4, 4.4],
+      "walls": { "colour": "#e8dcc0", "second": "#cfe0d8", "pattern": "tiles", "only": "back" },
+      "floor": { "kind": "tiles", "colour": "#d9cfbd" },
+      "things": [
+        { "is": "door", "wall": "left", "at": [2.8, 0], "to": "Living room", "open": true },
+        { "is": "door", "wall": "back", "at": [3.8, 0], "to": "Hall" },
+        { "is": "fridge", "at": [0.42, 0.36], "colour": "#c96f4a" },
+        { "is": "counter", "at": [1.5, 0.32], "wide": 1.4, "sink": true, "colour": "#5f7f73" },
+        { "is": "cooker", "at": [2.55, 0.32] },
+        {
+          "is": "window",
+          "wall": "back",
+          "at": [1.5, 1.75],
+          "wide": 1.2,
+          "high": 1,
+          "blind": "#e3b65f"
+        },
+        { "is": "cupboard", "wall": "back", "at": [2.62, 1.95], "wide": 0.8, "colour": "#5f7f73" },
+        { "is": "shelf", "wall": "left", "at": [1.35, 1.75], "wide": 1.1 },
+        { "is": "kettle", "on": "shelf", "at": [-0.3, 0] },
+        { "is": "plant", "id": "herbs", "on": "shelf", "at": [0.25, 0], "high": 0.35 },
+        { "is": "table", "at": [2.6, 2.8], "round": true, "wide": 1.1 },
+        { "is": "vase", "on": "table" },
+        { "is": "chair", "at": [2.6, 1.98] },
+        { "is": "chair", "id": "other chair", "at": [3.45, 2.8], "turn": -90 },
+        { "is": "pendant", "at": [2.6, 2.8], "colour": "#e3b65f" }
+      ]
+    },
+    {
+      "name": "Hall",
+      "size": [3.8, 4.4],
+      "walls": { "colour": "#d9b9a3", "second": "#c99f86", "pattern": "stripes", "only": "back" },
+      "floor": { "kind": "boards" },
+      "things": [
+        { "is": "stairs", "at": [1.5, 0.52], "turn": 90, "to": "Study" },
+        { "is": "door", "wall": "left", "at": [2.7, 0], "to": "Kitchen" },
+        {
+          "is": "rug",
+          "at": [2, 2.7],
+          "wide": 2.4,
+          "deep": 1,
+          "square": true,
+          "colour": "#8c4a3a"
+        },
+        { "is": "dog", "at": [2.9, 2.75], "turn": 20 },
+        { "is": "washing-machine", "at": [0.36, 3.9], "turn": 90 },
+        { "is": "plant", "at": [1.2, 4], "high": 0.8 },
+        {
+          "is": "made",
+          "id": "coats",
+          "wall": "left",
+          "at": [1.55, 1.5],
+          "parts": [
+            { "shape": "box", "size": [0.9, 0.09, 0.03], "at": [0, 0, 0.015], "colour": "#8a5a34" },
+            {
+              "shape": "soft",
+              "size": [0.3, 0.75, 0.12],
+              "at": [-0.25, -0.38, 0.09],
+              "colour": "#d49a45"
+            },
+            {
+              "shape": "soft",
+              "size": [0.28, 0.65, 0.12],
+              "at": [0.08, -0.33, 0.09],
+              "colour": "#33524a"
+            },
+            {
+              "shape": "ball",
+              "size": [0.22, 0.12, 0.2],
+              "at": [0.34, 0.02, 0.11],
+              "colour": "#c96f4a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bathroom",
+      "level": 1,
+      "size": [3.6, 4.4],
+      "walls": { "colour": "#dbe8e6", "second": "#a9c8c6", "pattern": "tiles" },
+      "floor": { "kind": "tiles", "colour": "#f1ece0" },
+      "things": [
+        { "is": "bath", "at": [0.45, 2.7], "turn": 90, "colour": "#5f8f8b" },
+        {
+          "is": "window",
+          "wall": "left",
+          "at": [2.7, 1.85],
+          "wide": 1.1,
+          "high": 0.9,
+          "blind": "#f3ead9"
+        },
+        { "is": "shower", "at": [0.5, 0.5], "turn": 90 },
+        { "is": "toilet", "at": [1.4, 0.37] },
+        { "is": "basin", "at": [2.15, 0.25], "wide": 0.6, "colour": "#5f8f8b" },
+        { "is": "mirror", "wall": "back", "at": [2.15, 1.55], "wide": 0.6, "high": 0.8 },
+        { "is": "door", "wall": "back", "at": [3.05, 0], "to": "Bedroom" },
+        {
+          "is": "rug",
+          "at": [1.7, 2.7],
+          "wide": 0.9,
+          "deep": 1.3,
+          "square": true,
+          "colour": "#e3b65f"
+        },
+        { "is": "plant", "at": [3.2, 4], "high": 0.7 }
+      ]
+    },
+    {
+      "name": "Bedroom",
+      "level": 1,
+      "size": [4.8, 4.4],
+      "walls": { "colour": "#e4d3c8", "second": "#b98f8a", "pattern": "flowers", "only": "back" },
+      "floor": { "kind": "carpet", "colour": "#cbbfae" },
+      "things": [
+        { "is": "door", "wall": "left", "at": [3.4, 0], "to": "Bathroom" },
+        { "is": "door", "wall": "back", "at": [4.2, 0], "to": "Study" },
+        { "is": "bed", "at": [2.3, 1.05], "wide": 1.5, "colour": "#9d5f63", "sheets": "#f7efe4" },
+        { "is": "drawers", "id": "left drawers", "at": [1.2, 0.27], "wide": 0.5, "high": 0.5 },
+        { "is": "table-lamp", "on": "left drawers", "colour": "#9d5f63" },
+        {
+          "is": "picture",
+          "wall": "back",
+          "at": [2.3, 1.75],
+          "pattern": "moon",
+          "wide": 0.8,
+          "high": 0.8
+        },
+        { "is": "window", "wall": "left", "at": [1.7, 1.75], "wide": 1.3, "curtains": "#9d5f63" },
+        { "is": "wardrobe", "at": [0.6, 0.33], "wide": 0.65 },
+        { "is": "cat", "at": [3.7, 2.9], "colour": "#c98a4b", "second": "#fbf3e6" }
+      ]
+    },
+    {
+      "name": "Study",
+      "level": 1,
+      "size": [4.8, 4.4],
+      "walls": { "colour": "#a3bccf" },
+      "floor": { "kind": "boards", "colour": "#c59a6c" },
+      "things": [
+        { "is": "stairs", "at": [3.1, 0.55], "turn": -90, "to": "Hall" },
+        { "is": "window", "wall": "back", "at": [2.4, 1.9], "wide": 1.7, "high": 1.2 },
+        { "is": "door", "wall": "left", "at": [3.5, 0], "to": "Bedroom" },
+        { "is": "desk", "at": [0.44, 2.05], "turn": 90, "wide": 1.4, "colour": "#f3ead9" },
+        { "is": "noticeboard", "wall": "left", "at": [2.05, 1.9] },
+        { "is": "drawers", "at": [4.5, 2.6], "turn": -90, "high": 0.7, "colour": "#e3b65f" },
+        { "is": "plant", "on": "drawers", "high": 0.45 },
+        { "is": "rug", "at": [2.7, 2.8], "wide": 1.8, "pattern": "stars" },
+        { "is": "lights", "wall": "back", "at": [2.4, 2.95], "wide": 4.2 }
+      ]
+    }
+  ]
+}
