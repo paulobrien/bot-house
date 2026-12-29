@@ -197,13 +197,15 @@ export function makeStage(renderer, clock, room, environment) {
     }
   }
 
-  // ---- The window ----
-  const pane = openings.find((t) => t.is === 'window')
-  const drapes = []
-  let outside = { set: () => false, sun: 1, show() {}, move() {} }
-  const windowed = sides[pane?.wall ?? 'back']
-  if (pane) {
-    const { object, far, x } = windowed
+  // ---- The windows ----
+  const area = ({ size }) => size[0] * size[2]
+  const panes = openings.filter((t) => t.is === 'window').sort((a, b) => area(b) - area(a))
+  // The sun comes in through the wall with the largest one, and only that one shows it.
+  const windowed = sides[panes[0]?.wall ?? 'back']
+  const outsides = []
+  const curtained = []
+  for (const pane of panes) {
+    const { object, far, x } = sides[pane.wall]
     const hole = { x: x(pane.along), y: pane.y, w: pane.size[0], h: pane.size[2] }
     const frame = (w, h, fx, y, z = -far - 0.05, d = 0.09) =>
       add(block(w, h, d, 0.012), woodOf(pane, cream), [fx, y, z], object)
@@ -215,49 +217,92 @@ export function makeStage(renderer, clock, room, environment) {
     frame(0.05, hole.h, hole.x, hole.y)
     frame(hole.w, 0.045, hole.x, hole.y + 0.2)
     frame(hole.w + 0.22, 0.06, hole.x, hole.y - hole.h / 2 - 0.02, -far + 0.06, 0.26)
-    outside = makeOutside(object, hole, -far)
-    if (pane.curtains) {
-      const top = Math.min(H - 0.1, hole.y + hole.h / 2 + 0.215)
-      const long = Math.min(top - 0.02, hole.h + 0.41)
-      add(rod(0.018, hole.w + 0.85), brass, [hole.x, top, -far + 0.13], object, {
-        turn: [0, 0, Math.PI / 2],
+    outsides.push(
+      makeOutside(object, hole, -far, { number: outsides.length + 1, like: outsides[1] }),
+    )
+    if (pane.curtains)
+      curtained.push({
+        wall: pane.wall,
+        colour: pane.curtains,
+        left: hole.x - hole.w / 2,
+        right: hole.x + hole.w / 2,
+        low: hole.y - hole.h / 2,
+        high: hole.y + hole.h / 2,
       })
-      for (const side of [-1, 1]) {
-        add(
-          new THREE.SphereGeometry(0.038, 20, 14),
-          brass,
-          [hole.x + side * (hole.w / 2 + 0.44), top, -far + 0.13],
-          object,
-        )
-        const cloth = new THREE.PlaneGeometry(0.5, long, 60, 14)
-        const at = cloth.attributes.position
-        for (let i = 0; i < at.count; i++) {
-          const [x, y] = [at.getX(i), at.getY(i)]
-          const down = 0.5 - y / long
-          at.setZ(i, Math.sin(x * 62) * (0.03 + down * 0.018))
-          at.setX(i, x * (1 + down * 0.12))
-        }
-        cloth.computeVertexNormals()
-        const drape = add(
-          cloth,
-          mat({ map: P.weave(pane.curtains, [5, 14]), side: THREE.DoubleSide, roughness: 1 }),
-          [hole.x + side * (hole.w / 2 + 0.18), top - 0.01 - long / 2, -far + 0.13],
-          object,
-        )
-        drapes.push({ drape, side })
+  }
+  const outside = {
+    set: (next) => outsides.map((one) => one.set(next)).some(Boolean),
+    get sun() {
+      return outsides[0]?.sun ?? 1
+    },
+    show: (time, amount) => outsides.forEach((one) => one.show(time, amount)),
+    move: (t, dt) => outsides.forEach((one) => one.move(t, dt)),
+  }
+
+  // Windows too close for curtains of their own share a pair, in the colour of the largest.
+  const pairs = []
+  for (const next of curtained) {
+    let pair = { ...next }
+    for (;;) {
+      const k = pairs.findIndex(
+        (p) => p.wall === pair.wall && p.left - pair.right < 1 && pair.left - p.right < 1,
+      )
+      if (k < 0) break
+      const [other] = pairs.splice(k, 1)
+      pair = {
+        ...other,
+        left: Math.min(pair.left, other.left),
+        right: Math.max(pair.right, other.right),
+        low: Math.min(pair.low, other.low),
+        high: Math.max(pair.high, other.high),
       }
-      touch('curtains', object, null)
     }
+    pairs.push(pair)
+  }
+  const drapes = []
+  for (const { wall, colour, left, right, low, high } of pairs) {
+    const { object, far } = sides[wall]
+    const [middle, wide] = [(left + right) / 2, right - left]
+    const top = Math.min(H - 0.1, high + 0.215)
+    const long = Math.min(top - 0.02, high - low + 0.41)
+    add(rod(0.018, wide + 0.85), brass, [middle, top, -far + 0.13], object, {
+      turn: [0, 0, Math.PI / 2],
+    })
+    const both = [-1, 1].map((side) => {
+      add(
+        new THREE.SphereGeometry(0.038, 20, 14),
+        brass,
+        [middle + side * (wide / 2 + 0.44), top, -far + 0.13],
+        object,
+      )
+      const cloth = new THREE.PlaneGeometry(0.5, long, 60, 14)
+      const at = cloth.attributes.position
+      for (let i = 0; i < at.count; i++) {
+        const [x, y] = [at.getX(i), at.getY(i)]
+        const down = 0.5 - y / long
+        at.setZ(i, Math.sin(x * 62) * (0.03 + down * 0.018))
+        at.setX(i, x * (1 + down * 0.12))
+      }
+      cloth.computeVertexNormals()
+      const drape = add(
+        cloth,
+        mat({ map: P.weave(colour, [5, 14]), side: THREE.DoubleSide, roughness: 1 }),
+        [middle + side * (wide / 2 + 0.18), top - 0.01 - long / 2, -far + 0.13],
+        object,
+      )
+      drapes.push({ drape, side, middle, wide })
+      return drape
+    })
+    touch('curtains', both)
   }
   let drawn = 0
   /** Moves the curtains: to 1 when they are closed. */
   function curtains(closed, amount) {
     drawn += ((closed ? 1 : 0) - drawn) * amount
-    for (const { drape, side } of drapes) {
+    for (const { drape, side, middle, wide } of drapes) {
       // The outer edge stays where it is.
-      const wide = pane.size[0]
       drape.scale.x = 1 + (drawn * 1.85 * wide) / 1.9
-      drape.position.x = windowed.x(pane.along) + side * (wide / 2 + 0.43 - 0.25 * drape.scale.x)
+      drape.position.x = middle + side * (wide / 2 + 0.43 - 0.25 * drape.scale.x)
     }
   }
 
@@ -907,7 +952,7 @@ export function makeStage(renderer, clock, room, environment) {
   for (const { drape } of drapes) moves.add(drape)
   const things = touchable.map(([name, object, spare]) => {
     const box = new THREE.Box3()
-    if (spare === null) for (const { drape } of drapes) box.expandByObject(drape)
+    if (Array.isArray(object)) for (const each of object) box.expandByObject(each)
     else box.setFromObject(object).expandByScalar(spare)
     return { name, box }
   })
@@ -957,7 +1002,7 @@ export function makeStage(renderer, clock, room, environment) {
     light.shadow.radius = light === key ? 7 : 3
     scene.add(light, light.target)
   }
-  // Keeps the sun out, except through the window. It stands behind the back wall, so that it is in
+  // Keeps the sun out, except through the windows. It stands behind the back wall, so that it is in
   // the way of no other light.
   const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   for (const [w, h, x, y] of [
@@ -1085,7 +1130,7 @@ export function makeStage(renderer, clock, room, environment) {
     now.at = now.at.map((v, i) => v + (to.at[i] - v) * amount)
     sun.color.copy(now.sun)
     sun.intensity = now.sunI
-    // The sun is always behind the wall with the window.
+    // The sun is always behind the wall with the largest window.
     sun.position.set(...now.at)
     if (windowed === sides.left) sun.position.applyAxisAngle(up, Math.PI / 2)
     key.color.copy(now.key)

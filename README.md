@@ -15,7 +15,7 @@ A small 3D room in your browser, with a character living in it who works, wander
 - **Your own rooms:** from one to three photos, your assistant can make a likeness of a room, or make one up. A home can have up to six rooms with doors between them. The character walks from one to another, and cooks if there is a kitchen.
 - **Help to get it right:** the room checks each file, says in plain words what to fix, and saves a sheet of pictures for the assistant to compare with the original.
 - **Light that follows your clock,** or stays at day, evening or night.
-- **A window with seasons,** which follow the date, or stay as you choose.
+- **Windows with seasons,** which follow the date, or stay as you choose.
 - **Things to click:** the lamp, curtains, globe, record player and cat.
 - **A usual room to decorate:** walls, rug and picture, and whether there is a cat.
 - **Music** for dancing, made in the browser.
@@ -136,7 +136,7 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 - A tail bends only if its part has `tail` in its name. A file made before December 2026 may hide its tail when sitting. To see it, ask your assistant to remove `when` from the tail.
 - Long robes need a second, shorter version for sitting. The directions explain how.
 - Badges and logos can only be simplified, and words use one typeface.
-- Each room has one window and two walls, and is from 3.5 to 7 metres each way. Things that your assistant makes from simple shapes are only to look at.
+- Each room has two walls and up to four windows, and is from 3.5 to 7 metres each way. Things that your assistant makes from simple shapes are only to look at.
 - The seasons are those of the northern half of the world, unless you choose one.
 - The things in the room can only be reached with a keyboard from the buttons under **Room**, not in the room itself.
 - On phones, tablets and slow computers it draws less finely, to run smoothly and save the battery.

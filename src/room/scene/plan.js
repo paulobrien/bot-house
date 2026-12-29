@@ -423,7 +423,7 @@ export function floorPlan(room) {
   return [
     `${room.name}, ${w} by ${d} m, from above. The back wall is at the top and the left wall is on the left.`,
     ...lines,
-    `${list}. In the walls, D is a door and W is the window.`,
+    `${list}. In the walls, D is a door and W is a window.`,
     `It can: ${[...uses.keys()].join(', ') || 'only walk about'}.`,
   ].join('\n')
 }

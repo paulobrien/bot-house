@@ -132,6 +132,19 @@ test('takes a turned shape and a round table for the size that they are', () => 
   assert.deepEqual(home(things).problems, [])
 })
 
+test('takes up to four windows, on either wall', () => {
+  const windows = [
+    { is: 'window', wall: 'back', at: [1.2, 1.75], wide: 0.8 },
+    { is: 'window', wall: 'back', at: [4.6, 1.75], wide: 0.8 },
+    { is: 'window', wall: 'left', at: [1.5, 1.75], wide: 1 },
+    { is: 'window', wall: 'left', at: [4.5, 1.75], wide: 1 },
+  ]
+  assert.deepEqual(home(windows).problems, [])
+  const more = { is: 'window', wall: 'back', at: [2.9, 1.75], wide: 0.8 }
+  assert.match(home([...windows, more]).problems.join(), /too many windows. The most is 4/)
+  assert.match(home([...windows.slice(1), { ...windows[1] }]).problems.join(), /same place/)
+})
+
 test('takes names in other alphabets', () => {
   for (const name of ['बैठक', 'غُرْفَة', '客厅', 'lamp_1'])
     assert.deepEqual(home([{ is: 'stool', id: name, at: [1, 3] }], { name }).problems, [], name)

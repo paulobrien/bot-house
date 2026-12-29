@@ -7,7 +7,14 @@ import { DOOR, FLOORS, HIGH, KINDS, PATTERNS, PICTURES, SHAPES, UNTINTED, WOODS 
 // problem says what to change, because whoever wrote it may not be able to see the result.
 
 export const HOME_FORMAT = 'botdeck-home/1'
-export const HOME_LIMITS = { bytes: 50_000, rooms: 6, things: 60, parts: 40, partsInRoom: 300 }
+export const HOME_LIMITS = {
+  bytes: 50_000,
+  rooms: 6,
+  things: 60,
+  parts: 40,
+  partsInRoom: 300,
+  windows: 4,
+}
 /** More than this is no help to whoever has to put it right. */
 const MOST_PROBLEMS = 30
 
@@ -450,8 +457,8 @@ function check(room, bad, note, full) {
         note(`${room.name}: the ${t.id} stands in front of the ${a.id}.`)
     }
   }
-  if (room.things.filter((t) => t.is === 'window').length > 1)
-    say('can have only one window for now. Keep the larger one.')
+  if (room.things.filter((t) => t.is === 'window').length > HOME_LIMITS.windows)
+    say(`has too many windows. The most is ${HOME_LIMITS.windows}. Keep the largest.`)
   for (const t of floor)
     if (t.size[2] > 1.2 && t.x / w + t.z / d > 0.3)
       note(`${room.name}: the ${t.id} is tall and near the front, so it hides part of the room.`)

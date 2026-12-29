@@ -68,7 +68,7 @@ The first size is what you get if you give none. Those in brackets can be change
 - `table`: `"round": true`, with `wide` and no `deep`. `counter`: `"sink": true`. `window`: `"curtains"` is a colour, or `false` for none.
 - `bed`: `sheets` is the colour of the sheet and pillows. `window`: `wood` is the colour of its frame.
 - `picture`, `mirror`, `door`: `wood` is the colour of the frame.
-- One window for each room, for now. Keep the larger one, and use one `window` for two side by side.
+- A room can have up to 4 windows. The sun comes in through the wall with the largest one. Windows less than 1 m apart on one wall share a pair of curtains, in the colour of the largest. Use one `window` for panes in a single frame.
 
 ### Things of its own
 

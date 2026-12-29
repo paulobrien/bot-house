@@ -56,55 +56,62 @@ export const SEASON_NAMES = Object.keys(SEASONS)
 export const seasonOf = (month, south = false) =>
   ['winter', 'spring', 'summer', 'autumn'][(Math.floor((month % 12) / 3) + (south ? 2 : 0)) % 4]
 
-/** Everything seen through the window, which is `hole` in the back wall at `z`. */
-export function makeOutside(scene, hole, z) {
+/**
+ * Everything seen through a window, which is `hole` in the wall at `z`. `number` is a different one
+ * for each window, from 1. The first shows the sun and the moon. The others are painted alike, so
+ * they take their pictures from `like` if there is one already.
+ */
+export function makeOutside(scene, hole, z, { number = 1, like = null } = {}) {
   let season = 'winter'
   let weather = null
   const dull = () => weather !== null && weather !== 'clear'
-  const maps = Object.fromEntries(
-    ['day', 'evening', 'night'].map((time) => [
-      time,
-      P.view(
-        () => ({
-          sky: SKIES[dull() ? 'dull' : 'clear'][time],
-          hills: SEASONS[season][time],
-          trees: season === 'winter' ? 'pine' : 'round',
-        }),
-        (c, w, h) => {
-          if (dull()) {
-            c.fillStyle = time === 'night' ? 'rgba(70,82,110,.35)' : 'rgba(255,255,255,.3)'
-            for (const [x, y, r] of [
-              [90, 120, 62],
-              [160, 100, 80],
-              [240, 126, 60],
-              [340, 80, 66],
-              [420, 104, 84],
-            ]) {
+  const maps =
+    like?.maps ??
+    Object.fromEntries(
+      ['day', 'evening', 'night'].map((time) => [
+        time,
+        P.view(
+          () => ({
+            sky: SKIES[dull() ? 'dull' : 'clear'][time],
+            hills: SEASONS[season][time],
+            trees: season === 'winter' ? 'pine' : 'round',
+          }),
+          (c, w, h) => {
+            if (dull()) {
+              c.fillStyle = time === 'night' ? 'rgba(70,82,110,.35)' : 'rgba(255,255,255,.3)'
+              for (const [x, y, r] of [
+                [90, 120, 62],
+                [160, 100, 80],
+                [240, 126, 60],
+                [340, 80, 66],
+                [420, 104, 84],
+              ]) {
+                c.beginPath()
+                c.ellipse(x, y, r, r * 0.42, 0, 0, 7)
+                c.fill()
+              }
+            } else if (time === 'evening' && number === 1) {
+              const g = c.createRadialGradient(w * 0.62, h * 0.42, 0, w * 0.62, h * 0.42, 190)
+              g.addColorStop(0, 'rgba(255,240,190,1)')
+              g.addColorStop(0.18, 'rgba(255,205,130,.8)')
+              g.addColorStop(1, 'rgba(255,170,100,0)')
+              c.fillStyle = g
+              c.fillRect(0, 0, w, h)
+            } else if (time === 'night') {
+              for (let i = 0; i < 90; i++) {
+                c.fillStyle = `rgba(255,250,230,${0.3 + P.random() * 0.7})`
+                c.fillRect(P.random() * w, P.random() * h * 0.5, 2, 2)
+              }
+              if (number > 1) return
+              c.fillStyle = '#fdf3d3'
               c.beginPath()
-              c.ellipse(x, y, r, r * 0.42, 0, 0, 7)
+              c.arc(w * 0.47, h * 0.36, 25, 0, 7)
               c.fill()
             }
-          } else if (time === 'evening') {
-            const g = c.createRadialGradient(w * 0.62, h * 0.42, 0, w * 0.62, h * 0.42, 190)
-            g.addColorStop(0, 'rgba(255,240,190,1)')
-            g.addColorStop(0.18, 'rgba(255,205,130,.8)')
-            g.addColorStop(1, 'rgba(255,170,100,0)')
-            c.fillStyle = g
-            c.fillRect(0, 0, w, h)
-          } else if (time === 'night') {
-            for (let i = 0; i < 90; i++) {
-              c.fillStyle = `rgba(255,250,230,${0.3 + P.random() * 0.7})`
-              c.fillRect(P.random() * w, P.random() * h * 0.5, 2, 2)
-            }
-            c.fillStyle = '#fdf3d3'
-            c.beginPath()
-            c.arc(w * 0.47, h * 0.36, 25, 0, 7)
-            c.fill()
-          }
-        },
-      ),
-    ]),
-  )
+          },
+        ),
+      ]),
+    )
 
   // What is outside is drawn only where the window is, or it would show beside the wall.
   const opening = new THREE.Mesh(
@@ -113,13 +120,13 @@ export function makeOutside(scene, hole, z) {
       colorWrite: false,
       depthWrite: false,
       stencilWrite: true,
-      stencilRef: 1,
+      stencilRef: number,
       stencilZPass: THREE.ReplaceStencilOp,
     }),
   )
   opening.position.set(hole.x, hole.y, z)
   scene.add(opening)
-  const inWindow = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc }
+  const inWindow = { stencilWrite: true, stencilRef: number, stencilFunc: THREE.EqualStencilFunc }
   const views = {}
   Object.entries(maps).forEach(([name, map], i) => {
     const m = new THREE.Mesh(
@@ -187,7 +194,7 @@ export function makeOutside(scene, hole, z) {
 
   let fall = null
   function change() {
-    for (const map of Object.values(maps)) map.redraw()
+    if (!like) for (const map of Object.values(maps)) map.redraw()
     const kind = weather === null || weather === 'clear' ? NATURAL[season] : weather
     // Snow does not fall out of a clear sky.
     fall = (weather === 'clear' && kind === 'snow' ? null : FALLS[kind]) ?? null
@@ -206,6 +213,7 @@ export function makeOutside(scene, hole, z) {
   change()
 
   return {
+    maps,
     /** `weather` is null for what is usual in the season. Says whether anything changed. */
     set(next) {
       if (next.season === season && next.weather === weather) return false
