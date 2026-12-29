@@ -4,7 +4,7 @@ import { readCharacter } from './character.js'
 import jolly from './characters/jolly.json'
 import { thin } from './fur.js'
 import { OWN_HABITS, STINTS, partOfDay } from './habits.js'
-import { music } from './music.js'
+import { makeMusic } from './music.js'
 import { SEASON_NAMES, WEATHERS, seasonOf } from './outside.js'
 import { proofSheet } from './proof.js'
 import { makeResident } from './resident.js'
@@ -313,6 +313,7 @@ export function makeRoom(
   let playing = false
   let gone = false
   let loud = false
+  const music = makeMusic()
   let before = 0
   /** Draws once if nothing else is about to. */
   const still = () => {
@@ -370,9 +371,13 @@ export function makeRoom(
   }
   let minutes
 
+  let redrawing = false
   controls.addEventListener('change', () => {
-    // A still room turns only while it is dragged.
-    if (!playing && turning) still()
+    // A still room turns only while it is dragged. Drawing it moves the camera, which comes back here.
+    if (playing || !turning || redrawing) return
+    redrawing = true
+    still()
+    redrawing = false
   })
   let turning = false
   let settling

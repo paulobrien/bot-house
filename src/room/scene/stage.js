@@ -624,10 +624,12 @@ export function makeStage(renderer, clock) {
   )
   let lain = ''
   function drawBlanket({ edge, body, legs, high }, t) {
-    const now = [edge, body, legs].map((v) => v.toFixed(3)).join()
-    if (now === lain && !body) return
+    // It breathes in steps too small to see, because each one works out the whole blanket.
+    const breath = Math.round(Math.sin(t * 1.25) * 10) / 10
+    const now = `${edge.toFixed(3)},${body.toFixed(3)},${legs.toFixed(3)},${high},${body && breath}`
+    if (now === lain) return
     lain = now
-    const rule = blanketAt({ edge, body, legs, high, breath: Math.sin(t * 1.25) })
+    const rule = blanketAt({ edge, body, legs, high, breath })
     const at = blanket.geometry.attributes.position
     for (let j = 0, k = 0; j <= BN; j++)
       for (let i = 0; i <= BN; i++, k++) at.setXYZ(k, ...rule(i / BN, j / BN))

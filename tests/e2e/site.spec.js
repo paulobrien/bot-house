@@ -100,6 +100,22 @@ test('turns and zooms the room with the keyboard, and keeps it', async ({ page }
   expect((await view()).near).toBe(1)
 })
 
+test('turns a paused room by dragging', async ({ page }) => {
+  const problems = []
+  page.removeAllListeners('pageerror')
+  page.on('pageerror', (error) => problems.push(error.message))
+  const { x, y, width, height } = await page.locator('#view').boundingBox()
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  for (let step = 1; step < 6; step++)
+    await page.mouse.move(x + width / 2 + step * 10, y + height / 2)
+  await page.mouse.up()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('muse-room'))?.view?.round))
+    .toBeLessThan(0.75)
+  expect(problems).toEqual([])
+})
+
 test('goes back to the usual if what it kept is no longer a choice', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('muse-room', '{"rug":"gone"}'))
   await page.reload()

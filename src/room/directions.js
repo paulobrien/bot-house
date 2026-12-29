@@ -1,4 +1,4 @@
-import { SHAPES } from './scene/character.js'
+import { FACE, JOINT_SETTINGS, LIMITS, MATERIAL_SETTINGS, SHAPES } from './scene/character.js'
 import fox from './scene/characters/fox.json' with { type: 'json' }
 import robin from './scene/characters/robin.json' with { type: 'json' }
 import jolly from './scene/characters/jolly.json' with { type: 'json' }
@@ -8,21 +8,25 @@ const KINDS = {
   flag: 'true or false',
   part: 'the name of a part',
   material: 'the name of a material',
-  outline: 'a name or at least 4 points',
+  outline: `a name or 4 to ${LIMITS.points} points of 2 numbers`,
   words: '1 to 24 letters, numbers or simple punctuation',
+  colour: 'a colour such as "#6c80a0"',
+  lines: `up to ${LIMITS.lines} lines, each 2 to ${LIMITS.points} points of 2 numbers`,
 }
 function range(rule) {
   switch (rule.is) {
     case 'group':
       return `{ ${Object.entries(rule.fields)
-        .map(([name, field]) => `${name}: ${range(field)}`)
+        .map(([name, field]) => `${name}: ${range(field)}${need(field)}`)
         .join(', ')} }`
     case 'number':
       return `${rule.min} to ${rule.max}`
     case 'list':
       return `${rule.length.join(' or ')} numbers, ${rule.min} to ${rule.max}`
     case 'points':
-      return `at least ${rule.least} points of ${rule.sizes.join(' or ')} numbers`
+      return `${rule.least} to ${LIMITS.points} points of ${rule.sizes.join(' or ')} numbers, ${rule.min} to ${rule.max}`
+    case 'choice':
+      return rule.choices.map((choice) => `"${choice}"`).join(' or ')
     default:
       return KINDS[rule.is]
   }
@@ -35,8 +39,8 @@ const need = ({ fallback, optional }) =>
       : ', **needed**'
 
 /** Every number and its limits, taken from the checks, so that it is always right. */
-const limits = () =>
-  Object.entries(SHAPES)
+const limits = (groups) =>
+  Object.entries(groups)
     .flatMap(([shape, fields]) =>
       Object.entries(fields).map(
         ([name, rule]) => `| \`${shape}\` | \`${name}\` | ${range(rule)}${need(rule)} |`,
@@ -54,7 +58,18 @@ export const directions = ({ check, compare, text }) =>
       .replaceAll('\r\n', '\n')
       .replace('{check}', () => check)
       .replace('{compare}', () => compare),
-    `## Every setting of every shape\n\n| Shape | Setting | What it can be |\n|---|---|---|\n${limits()}\n`,
+    `## Every setting and its limits
+
+A file can have up to ${LIMITS.bytes / 1000} KB and ${LIMITS.parts} parts, and ${LIMITS.triangles / 1_000_000} million triangles in all. The checker says how many there are. Fur has the most.
+
+| Group | Setting | What it can be |
+|---|---|---|
+${limits({ joints: JOINT_SETTINGS, 'each material': MATERIAL_SETTINGS, face: FACE })}
+
+| Shape | Setting | What it can be |
+|---|---|---|
+${limits(SHAPES)}
+`,
     example(
       'one round shape, no clothes',
       'No separate head, so there is no `neck`, and the face is on the body.',

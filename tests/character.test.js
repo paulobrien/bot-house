@@ -47,6 +47,63 @@ for (const [name, where] of Object.entries(FILES)) {
   })
 }
 
+test('the directions give the limits that the checks use', async () => {
+  const { directions } = await import('../src/room/directions.js')
+  const text = directions({ check: '', compare: '', text: read('src/room/directions.md') })
+  const { FACE, JOINT_SETTINGS, LIMITS, MATERIAL_SETTINGS } = character
+  assert.doesNotMatch(text, /[|:,] undefined|\[object/)
+  assert.ok(text.includes(`${LIMITS.parts} parts`))
+  for (const name of [FACE, JOINT_SETTINGS, MATERIAL_SETTINGS].flatMap(Object.keys))
+    assert.match(text, new RegExp(`^\\| \`[a-z ]+\` \\| \`${name}\` \\|`, 'm'))
+})
+
+test('a mistake that stopped the checks is explained', () => {
+  const lights = { shape: 'sparkles', material: '#ffffff', size: 0.2, at: [0, 0.6, 0.2] }
+  const jolly = () => JSON.parse(read(FILES.jolly))
+  const found = (change) => {
+    const file = jolly()
+    change(file, Object.keys(file.materials)[0])
+    return check(file).problems.join()
+  }
+  const ball = { shape: 'ball', size: [0.05, 0.05, 0.05] }
+  assert.match(
+    found((file, material) =>
+      file.parts.push(
+        { name: 'lights', on: 'body', ...lights },
+        { name: 'button', on: 'body', ...ball, material, at: [0, 0.6, 0], snap: 'lights' },
+      ),
+    ),
+    /only lights/,
+  )
+  assert.match(
+    found((file, material) => {
+      file.parts.push({ name: 'cup', on: 'held', ...ball, material, at: [0, 0.5, 0.4] })
+      file.face.on = 'cup'
+    }),
+    /cannot have a face/,
+  )
+  assert.match(
+    found((file) => {
+      for (const part of file.parts) if (part.on === 'body') part.on = 'head'
+    }),
+    /Nothing is on "body"/,
+  )
+})
+
+test('a sweep can point straight forwards', async () => {
+  const { sweep } = await import('../src/room/scene/shapes.js')
+  const wide = (points) => {
+    const shape = sweep(points)
+    shape.computeBoundingBox()
+    const { min, max } = shape.boundingBox
+    return [max.x - min.x, max.y - min.y]
+  }
+  const straight = [0.1, 0.2, 0.3].map((z) => [0, 1, z, 0.05])
+  const turning = [[0, 0.8, 0.1, 0.05], [0, 1, 0.15, 0.05], ...straight.slice(1)]
+  for (const points of [straight, turning])
+    for (const size of wide(points)) assert.ok(size > 0.09, `${size}`)
+})
+
 test('a part that floats is found', () => {
   const file = JSON.parse(read('src/room/scene/characters/fox.json'))
   const part = file.parts.find(({ name }) => name.includes('ear'))
@@ -84,6 +141,20 @@ test('one that would take too long to draw is refused quickly', () => {
   )
   assert.match(problems.join(), /too slow to draw/)
   assert.ok(Date.now() - start < 5000)
+})
+
+test('one with too many layers of clothes is refused quickly', () => {
+  const file = JSON.parse(read(FILES.jolly))
+  file.materials.extra = { finish: 'cloth', colour: '#334455' }
+  let over = file.parts.find(({ on }) => on === 'body').name
+  for (let i = 0; i < 60; i++) {
+    const scarf = { on: 'body', shape: 'scarf', material: 'extra', top: 0.75, turns: 2 }
+    file.parts.push({ name: `scarf ${i}`, ...scarf, over, ends: [0.1] })
+    over = `scarf ${i}`
+  }
+  const start = Date.now()
+  assert.match(check(file).problems.join(), /too slow to draw/)
+  assert.ok(Date.now() - start < 10_000)
 })
 
 test('clothes with no height cannot reach far out', () => {

@@ -1,21 +1,38 @@
 /** Finds where a level line meets a shape, for laying clothes, eyes and buttons on it. */
 export class Surface {
-  constructor(geometries, step = 0.02) {
+  /** `work.left` is how many triangles can still be looked at, if there is a limit. */
+  constructor(geometries, { step = 0.005, work = { left: Infinity } } = {}) {
     this.step = step
+    this.work = work
+    /** Which triangles are at each height, and then their corners, once a height has been asked for. */
     this.rows = new Map()
+    this.near = new Map()
+    const all = []
     for (const g of geometries) {
       const p = g.attributes.position.array
       const index = g.index?.array
       const count = index ? index.length : p.length / 3
       for (let i = 0; i < count; i += 3) {
-        const t = new Float64Array(9)
+        const at = all.length
         for (let k = 0; k < 3; k++)
-          for (let c = 0; c < 3; c++) t[k * 3 + c] = p[(index ? index[i + k] : i + k) * 3 + c]
-        const low = Math.floor(Math.min(t[1], t[4], t[7]) / step)
-        const high = Math.floor(Math.max(t[1], t[4], t[7]) / step)
-        for (let r = low; r <= high; r++) (this.rows.get(r) ?? this.rows.set(r, []).get(r)).push(t)
+          for (let c = 0; c < 3; c++) all.push(p[(index ? index[i + k] : i + k) * 3 + c])
+        const low = Math.floor(Math.min(all[at + 1], all[at + 4], all[at + 7]) / step)
+        const high = Math.floor(Math.max(all[at + 1], all[at + 4], all[at + 7]) / step)
+        for (let r = low; r <= high; r++) (this.rows.get(r) ?? this.rows.set(r, []).get(r)).push(at)
       }
     }
+    this.corners = Float64Array.from(all)
+  }
+  /** The corners of the triangles at a height, 9 numbers each. They are kept together to be quick to read. */
+  row(y) {
+    const r = Math.floor(y / this.step)
+    if (!this.near.has(r)) {
+      const starts = this.rows.get(r) ?? []
+      const row = new Float64Array(starts.length * 9)
+      starts.forEach((at, i) => row.set(this.corners.subarray(at, at + 9), i * 9))
+      this.near.set(r, row)
+    }
+    return this.near.get(r)
   }
   /** Every distance along the line from (x, y, z), going level towards (dx, dz). */
   hits(x, y, z, dx, dz) {
@@ -24,21 +41,36 @@ export class Surface {
     y += 1.7e-6
     x += 1.3e-6
     z += 0.9e-6
-    for (const t of this.rows.get(Math.floor(y / this.step)) ?? []) {
-      const ends = []
-      for (let a = 0; a < 3; a++) {
-        const b = (a + 1) % 3
-        const [ya, yb] = [t[a * 3 + 1], t[b * 3 + 1]]
+    const t = this.row(y)
+    this.work.left -= t.length / 9
+    if (this.work.left < 0)
+      throw new Error('It is too slow to draw. Lay fewer clothes on top of each other.')
+    // Nothing is made in here, because a character with many clothes asks millions of times.
+    for (let i = 0; i < t.length; i += 9) {
+      let count = 0
+      let ax = 0
+      let az = 0
+      let bx = 0
+      let bz = 0
+      for (let a = i; a < i + 9; a += 3) {
+        const b = a === i + 6 ? i : a + 3
+        const ya = t[a + 1]
+        const yb = t[b + 1]
         if (ya < y === yb < y) continue
         const k = (y - ya) / (yb - ya)
-        ends.push(
-          t[a * 3] + (t[b * 3] - t[a * 3]) * k - x,
-          t[a * 3 + 2] + (t[b * 3 + 2] - t[a * 3 + 2]) * k - z,
-        )
+        const px = t[a] + (t[b] - t[a]) * k - x
+        const pz = t[a + 2] + (t[b + 2] - t[a + 2]) * k - z
+        if (count++ === 0) {
+          ax = px
+          az = pz
+        } else {
+          bx = px
+          bz = pz
+        }
       }
-      if (ends.length < 4) continue
-      const [ax, az, bx, bz] = ends
-      const [sideA, sideB] = [ax * dz - az * dx, bx * dz - bz * dx]
+      if (count < 2) continue
+      const sideA = ax * dz - az * dx
+      const sideB = bx * dz - bz * dx
       if (sideA < 0 === sideB < 0) continue
       const k = sideA / (sideA - sideB)
       found.push((ax + (bx - ax) * k) * dx + (az + (bz - az) * k) * dz)

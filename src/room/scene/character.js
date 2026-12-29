@@ -8,7 +8,7 @@ export const MODES = ['idle', 'walk', 'wave', 'dance', 'work', 'sleep']
 export const FINISHES = ['fur', 'plush', 'cloth', 'smooth', 'shiny', 'glass', 'glow']
 export const PATTERNS = ['stripes', 'hoops', 'spots', 'checks', 'clouds', 'stars', 'hearts', 'knit']
 export const OUTLINES = ['circle', 'star', 'heart', 'cloud']
-export const LIMITS = { parts: 120, bytes: 50_000, points: 60, triangles: 1_500_000 }
+export const LIMITS = { parts: 120, bytes: 50_000, points: 60, lines: 20, triangles: 1_500_000 }
 const OTHER = { leftArm: 'rightArm', rightArm: 'leftArm', leftLeg: 'rightLeg', rightLeg: 'leftLeg' }
 
 const num = (min, max, fallback) => ({ is: 'number', min, max, fallback })
@@ -80,7 +80,23 @@ const COMMON = {
   marks: { is: 'marks', optional: true },
 }
 const NO_MATERIAL = ['sparkles']
-const FACE = {
+export const JOINT_SETTINGS = {
+  neck: { ...num(0.3, 1.2), optional: true },
+  shoulder: list([2], 0.02, 1.2),
+  hip: list([2], 0.02, 0.6),
+  arms: num(0, 80, 25),
+}
+export const MATERIAL_SETTINGS = {
+  finish: words(FINISHES),
+  colour: { is: 'colour' },
+  length: { ...num(0.003, 0.06), optional: true },
+  second: { is: 'colour', optional: true },
+  pattern: {
+    ...group({ style: words(PATTERNS), colour: { is: 'colour' }, size: num(0.01, 0.4, 0.08) }),
+    optional: true,
+  },
+}
+export const FACE = {
   on: part(),
   muzzle: { ...part(), optional: true },
   skin: {
@@ -235,8 +251,11 @@ export function readCharacter(raw) {
           ? [...new Set(value)]
           : bad(where, `It has to be a list of any of: ${MODES.join(', ')}.`),
       lines: () => {
-        if (!Array.isArray(value) || value.length > 20)
-          return bad(where, 'It has to be a list of up to 20 lines, each a list of points.')
+        if (!Array.isArray(value) || value.length > LIMITS.lines)
+          return bad(
+            where,
+            `It has to be a list of up to ${LIMITS.lines} lines, each a list of points.`,
+          )
         return value.map((l, i) => read(l, points([2], 2), `${where}, line ${i + 1}`))
       },
       marks: () => {
@@ -271,16 +290,7 @@ export function readCharacter(raw) {
 
   extra(raw, ['format', 'name', 'joints', 'materials', 'parts', 'face', 'laptop'], 'file')
   const out = { format: FORMAT, name: read(raw.name, { is: 'name' }, 'name') }
-  out.joints = read(
-    raw.joints,
-    group({
-      neck: { ...num(0.3, 1.2), optional: true },
-      shoulder: list([2], 0.02, 1.2),
-      hip: list([2], 0.02, 0.6),
-      arms: num(0, 80, 25),
-    }),
-    'joints',
-  )
+  out.joints = read(raw.joints, group(JOINT_SETTINGS), 'joints')
 
   if (!plainObject(raw.materials))
     return (bad('materials', 'It has to be a group of named materials.'), done())
@@ -290,24 +300,7 @@ export function readCharacter(raw) {
       bad(where, 'Its name has to be 1 to 40 letters, numbers, spaces or hyphens.')
       continue
     }
-    const m = read(
-      it,
-      group({
-        finish: words(FINISHES),
-        colour: { is: 'colour' },
-        length: { ...num(0.003, 0.06), optional: true },
-        second: { is: 'colour', optional: true },
-        pattern: {
-          ...group({
-            style: words(PATTERNS),
-            colour: { is: 'colour' },
-            size: num(0.01, 0.4, 0.08),
-          }),
-          optional: true,
-        },
-      }),
-      where,
-    )
+    const m = read(it, group(MATERIAL_SETTINGS), where)
     if (!m) continue
     if (m.finish === 'fur') m.length ??= 0.022
     else if (m.finish === 'plush') m.length ??= 0.007

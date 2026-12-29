@@ -11,6 +11,8 @@ const TAU = Math.PI * 2
 const FARTHEST = 5
 /** How many times fur is compared with the clothes over it. */
 const MOST_TESTS = 50_000_000
+/** How many triangles are looked at to lay things on others. Characters with many clothes need about 1 million. */
+const MOST_MEASURES = 100_000_000
 const steps = (size, per, least, most) => Math.round(Math.min(most, Math.max(least, size * per)))
 export const shellsFor = ({ finish, length }) =>
   ['fur', 'plush'].includes(finish) ? Math.min(24, Math.max(6, Math.round(length * 1100))) : 1
@@ -42,9 +44,16 @@ export function shapeCharacter(c) {
   const { joints } = c
   const byName = new Map(c.parts.map((p) => [p.name, p]))
   const surfaces = new Map()
+  const work = { left: MOST_MEASURES }
   const surface = (name) => {
     if (!surfaces.has(name))
-      surfaces.set(name, new Surface(made.filter((m) => m.name === name).map((m) => m.geometry)))
+      surfaces.set(
+        name,
+        new Surface(
+          made.filter((m) => m.name === name).map((m) => m.geometry),
+          { work },
+        ),
+      )
     return surfaces.get(name)
   }
   const made = []
@@ -384,6 +393,7 @@ export function shapeCharacter(c) {
         // Out of the way of arms that reach forward: in towards the middle, and folded up above the lap.
         const inside = Math.sign(x || 1) * (p.ends.length > 1 ? p.endWidth * 0.52 : 0)
         const drop = Math.max(0.04, start - Math.max(0.53, high(1)))
+        const rests = new Map()
         const way = (t, w, d) => {
           if (!tucked)
             return [
@@ -397,10 +407,16 @@ export function shapeCharacter(c) {
           const move = Math.min(1, down / 0.16)
           const mid = x + (inside - x) * (layer ? 1 : move * move * (3 - 2 * move))
           const y = start - down
-          const under = Math.max(
-            front(mid) - p.thick * 0.4 - down * 0.25,
-            most(layers.map(({ under: l }) => l.front(mid, y) ?? 0)) + p.thick * 0.5,
-          )
+          // The same all the way across, so it is worked out once for each row.
+          if (!rests.has(t))
+            rests.set(
+              t,
+              Math.max(
+                front(mid) - p.thick * 0.4 - down * 0.25,
+                most(layers.map(({ under: l }) => l.front(mid, y) ?? 0)) + p.thick * 0.5,
+              ),
+            )
+          const under = rests.get(t)
           // The first fold is in front, and the rest are flat behind it.
           return [
             mid + w * (layer ? 0.9 : 1),
@@ -710,28 +726,29 @@ function cover(made, materials, order) {
     }
   }
   const cross = (o, d, t) => {
-    const [e1, e2] = [
-      [t[3] - t[0], t[4] - t[1], t[5] - t[2]],
-      [t[6] - t[0], t[7] - t[1], t[8] - t[2]],
-    ]
-    const h = [
-      d[1] * e2[2] - d[2] * e2[1],
-      d[2] * e2[0] - d[0] * e2[2],
-      d[0] * e2[1] - d[1] * e2[0],
-    ]
-    const det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]
+    // Without lists, because this is asked millions of times.
+    const ax = t[3] - t[0]
+    const ay = t[4] - t[1]
+    const az = t[5] - t[2]
+    const bx = t[6] - t[0]
+    const by = t[7] - t[1]
+    const bz = t[8] - t[2]
+    const hx = d[1] * bz - d[2] * by
+    const hy = d[2] * bx - d[0] * bz
+    const hz = d[0] * by - d[1] * bx
+    const det = ax * hx + ay * hy + az * hz
     if (Math.abs(det) < 1e-12) return null
-    const s = [o[0] - t[0], o[1] - t[1], o[2] - t[2]]
-    const u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det
+    const sx = o[0] - t[0]
+    const sy = o[1] - t[1]
+    const sz = o[2] - t[2]
+    const u = (sx * hx + sy * hy + sz * hz) / det
     if (u < 0 || u > 1) return null
-    const q = [
-      s[1] * e1[2] - s[2] * e1[1],
-      s[2] * e1[0] - s[0] * e1[2],
-      s[0] * e1[1] - s[1] * e1[0],
-    ]
-    const v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det
+    const qx = sy * az - sz * ay
+    const qy = sz * ax - sx * az
+    const qz = sx * ay - sy * ax
+    const v = (d[0] * qx + d[1] * qy + d[2] * qz) / det
     if (v < 0 || u + v > 1) return null
-    return (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det
+    return (bx * qx + by * qy + bz * qz) / det
   }
   let tests = 0
   for (const m of made) {

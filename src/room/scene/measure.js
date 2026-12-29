@@ -5,6 +5,8 @@ import { Surface } from './surface.js'
 const r2 = (n) => Math.round(n * 100) / 100 || 0
 const at3 = (v) => `[${v.map(r2).join(', ')}]`
 const CELL = 0.04
+/** One number for each cell. Nothing is further than 5 from the middle. */
+const keyOf = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512)
 
 function boxOf({ geometry }) {
   geometry.computeBoundingBox()
@@ -35,17 +37,22 @@ function apart(a, b) {
   let [best, step] = [Infinity, [0, 0, 0]]
   for (const p of a.few) {
     const cell = p.map((v) => Math.floor(v / CELL))
-    let near = null
+    const look = (points) => {
+      for (const q of points) {
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])
+        if (d < best) [best, step] = [d, q.map((v, i) => v - p[i])]
+      }
+    }
+    let alone = true
     for (let x = -1; x <= 1; x++)
       for (let y = -1; y <= 1; y++)
-        for (let z = -1; z <= 1; z++)
-          near = (near ?? []).concat(
-            b.grid.get(`${cell[0] + x},${cell[1] + y},${cell[2] + z}`) ?? [],
-          )
-    for (const q of near.length ? near : b.few) {
-      const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])
-      if (d < best) [best, step] = [d, q.map((v, i) => v - p[i])]
-    }
+        for (let z = -1; z <= 1; z++) {
+          const points = b.grid.get(keyOf(cell[0] + x, cell[1] + y, cell[2] + z))
+          if (!points) continue
+          alone = false
+          look(points)
+        }
+    if (alone) look(b.few)
     if (best < 0.004) break
   }
   return { gap: best, step }
@@ -60,6 +67,20 @@ export function check(raw) {
   const warnings = []
   const nothing = { character: null, problems, warnings, report: [] }
   if (!c) return nothing
+  const lights = new Set(c.parts.filter((p) => p.shape === 'sparkles').map((p) => p.name))
+  for (const p of c.parts)
+    if (lights.has(p.snap))
+      problems.push(
+        `part "${p.name}": It is laid on "${p.snap}", which is only lights. Snap it to a solid part.`,
+      )
+  const { on: front } = c.parts.find((p) => p.name === c.face.on)
+  if (lights.has(c.face.on) || !['head', 'body'].includes(front))
+    problems.push(
+      `face.on: "${c.face.on}" cannot have a face. Name the head, or the body if there is no head.`,
+    )
+  if (!c.parts.some((p) => p.on === 'body'))
+    problems.push('parts: Nothing is on "body". Every character needs a body.')
+  if (problems.length) return nothing
   let shaped
   try {
     shaped = shapeCharacter(c)
@@ -78,7 +99,7 @@ export function check(raw) {
       const all = pointsOf(m)
       const grid = new Map()
       for (const p of all) {
-        const key = p.map((v) => Math.floor(v / CELL)).join()
+        const key = keyOf(...p.map((v) => Math.floor(v / CELL)))
         ;(grid.get(key) ?? grid.set(key, []).get(key)).push(p)
       }
       const other =
@@ -119,18 +140,21 @@ export function check(raw) {
   // Everything has to touch something that touches the body.
   const group = own.map((_, i) => i)
   const find = (i) => (group[i] === i ? i : (group[i] = find(group[i])))
+  /** How far apart two boxes are. Two shapes are never nearer than that. */
+  const between = (a, b) =>
+    Math.max(...[0, 1, 2].map((n) => Math.max(a.min[n] - b.max[n], b.min[n] - a.max[n])))
   const gaps = new Map()
+  const gapOf = (i, k) => {
+    const key = i * own.length + k
+    return gaps.get(key) ?? gaps.set(key, apart(own[i], own[k])).get(key)
+  }
   for (let i = 0; i < own.length; i++)
     for (let k = i + 1; k < own.length; k++) {
       const [a, b] = [own[i], own[k]]
       const reach = a.reach + b.reach + 0.008
-      const boxes = Math.max(
-        ...[0, 1, 2].map((n) => Math.max(a.min[n] - b.max[n], b.min[n] - a.max[n])),
-      )
-      if (boxes > 0.3) continue
-      const near = apart(a, b)
-      gaps.set(`${i},${k}`, near)
-      if (near.gap < reach || inside(a, b) || inside(b, a)) group[find(i)] = find(k)
+      // Measuring is slow, so not what is already joined, or too far away to touch.
+      if (find(i) === find(k) || between(a, b) > reach) continue
+      if (gapOf(i, k).gap < reach || inside(a, b) || inside(b, a)) group[find(i)] = find(k)
     }
   function inside(a, b) {
     if (!['ball', 'turned', 'sweep', 'box', 'puff'].includes(b.shape) || a.few.length === 0)
@@ -146,8 +170,10 @@ export function check(raw) {
     let best = null
     own.forEach((o, k) => {
       if (find(k) === find(i)) return
-      const g = gaps.get(i < k ? `${i},${k}` : `${k},${i}`)
-      if (g && (!best || g.gap < best.gap))
+      const boxes = between(m, o)
+      if (boxes > 0.3 || (best && boxes >= best.gap)) return
+      const g = i < k ? gapOf(i, k) : gapOf(k, i)
+      if (!best || g.gap < best.gap)
         best = { gap: g.gap, step: i < k ? g.step : g.step.map((v) => -v), to: o }
     })
     problems.push(
@@ -307,6 +333,13 @@ export function check(raw) {
         `part "${held[0].name}": The hands meet at about ${at3([0, hand[1], hand[2]])}, but the middle of what is held is ${at3(mid)}.`,
       )
   }
+
+  // Settings that do nothing.
+  for (const p of c.parts)
+    if (p.shape === 'sweep' && p.snap && !/tail/i.test(p.snap))
+      warnings.push(
+        `part "${p.name}": A sweep cannot be laid on "${p.snap}", so "snap" does nothing. Work out each z yourself, or use a tube.`,
+      )
 
   // Small things that will not show up.
   const tone = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))

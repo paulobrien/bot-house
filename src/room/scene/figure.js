@@ -18,7 +18,8 @@ const arc = (x, y, w, h) => [-1, -0.6, 0, 0.6, 1].map((t) => [x + t * w, y + h *
 
 /** The eyes, mouth, cheeks and bare skin, laid on whatever they are in front of. */
 function makeFace({ face, materials, parts }, surface) {
-  const lengthOf = (name) => materials[parts.find((p) => p.name === name).material].length ?? 0
+  // Sparkles have a colour in place of a material.
+  const lengthOf = (name) => materials[parts.find((p) => p.name === name).material]?.length ?? 0
   const [head, headFur] = [surface(face.on), lengthOf(face.on)]
   const snout = face.muzzle ? surface(face.muzzle) : null
   const onHead = (x, y) =>

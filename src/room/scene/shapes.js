@@ -51,13 +51,22 @@ export const tube = (points, thick, { steps = 40, sides = 8, closed = false } = 
 export function sweep(points, { steps = 40, round = 36 } = {}) {
   const way = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => v3(x, y, z)))
   const wide = new THREE.CatmullRomCurve3(points.map(([, , , w, d]) => v3(w, d ?? w, 0)))
+  // Which way is sideways, at each ring. One that points straight forwards has none of its own, so it
+  // takes that of the nearest ring that has.
+  const sides = Array.from({ length: steps + 1 }, (_, j) =>
+    way.getTangent(j / steps).cross(v3(0, 0, 1)),
+  )
+  const known = sides.flatMap((s, j) => (s.lengthSq() > 1e-12 ? [j] : []))
+  const sideAt = (j) => {
+    if (known.length === 0) return v3(1, 0, 0)
+    return sides[known.reduce((a, b) => (Math.abs(b - j) < Math.abs(a - j) ? b : a))].clone()
+  }
   return sheet(round, steps, (u, t) => {
     const p = way.getPoint(t)
     const { x: w, y: d } = wide.getPoint(t)
     const along = way.getTangent(t)
-    const deep = v3(0, 0, 1)
-    const side = along.clone().cross(deep).normalize()
-    deep.crossVectors(side, along).normalize()
+    const side = sideAt(Math.round(t * steps)).normalize()
+    const deep = v3(0, 0, 0).crossVectors(side, along).normalize()
     const a = u * Math.PI * 2
     return p
       .addScaledVector(side, Math.cos(a) * w)
