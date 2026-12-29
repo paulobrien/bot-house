@@ -19,30 +19,37 @@ export const turnBy = ([x, z], a) => [
 
 // ---- Shapes on the floor ----
 
-export const corners = ({ x, z, angle, size: [w, d] }) =>
-  [
-    [-w / 2, -d / 2],
-    [w / 2, -d / 2],
-    [w / 2, d / 2],
-    [-w / 2, d / 2],
-  ].map((p) => {
-    const [dx, dz] = turnBy(p, angle)
-    return [x + dx, z + dz]
-  })
 /** How deep two outlines are in each other, or 0. */
 export function overlap(a, b) {
-  const [ca, cb] = [corners(a), corners(b)]
+  const [dx, dz] = [b.x - a.x, b.z - a.z]
   let least = Infinity
-  for (const angle of [a.angle, b.angle])
-    for (const [ax, az] of [turnBy([1, 0], angle), turnBy([0, 1], angle)]) {
-      const on = (points) => points.map(([x, z]) => x * ax + z * az)
-      const [pa, pb] = [on(ca), on(cb)]
-      least = Math.min(least, Math.max(...pa) - Math.min(...pb), Math.max(...pb) - Math.min(...pa))
-    }
+  for (const { angle } of [a, b]) {
+    const [c, s] = [Math.cos(angle), Math.sin(angle)]
+    least = Math.min(
+      least,
+      halfAlong(a, c, -s) + halfAlong(b, c, -s) - Math.abs(dx * c - dz * s),
+      halfAlong(a, s, c) + halfAlong(b, s, c) - Math.abs(dx * s + dz * c),
+    )
+  }
   return Math.max(0, least)
+}
+/** Half of how long something is in a direction. */
+function halfAlong({ angle, size: [w, d] }, ax, az) {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)]
+  return (Math.abs(ax * c - az * s) * w + Math.abs(ax * s + az * c) * d) / 2
+}
+/** Half of how much room something takes, from left to right and from back to front. */
+export function halves(t) {
+  if (!isRound(t) && (t.is !== 'rug' || t.square)) return [halfAlong(t, 1, 0), halfAlong(t, 0, 1)]
+  const [w, d] = [t.size[0] / 2, t.size[1] / 2]
+  const [c, s] = [Math.cos(t.angle), Math.sin(t.angle)]
+  return [Math.hypot(c * w, s * d), Math.hypot(s * w, c * d)]
 }
 const isRound = (t) => KINDS[t.is].round || t.round
 export const hits = (a, b) => {
+  // Most things are nowhere near each other, and there can be very many pairs.
+  const near = Math.hypot(a.size[0], a.size[1]) + Math.hypot(b.size[0], b.size[1])
+  if (Math.hypot(a.x - b.x, a.z - b.z) * 2 >= near) return 0
   if (isRound(a) && isRound(b))
     return Math.max(0, (a.size[0] + b.size[0]) / 2 - Math.hypot(a.x - b.x, a.z - b.z))
   // A round thing does not fill its corners.
@@ -79,7 +86,7 @@ export function layoutOf(room) {
 }
 
 /** Moves poses from where something was in the first room to where it is in this one. */
-function frameOf(thing, { flip = false, shift = 0 } = {}) {
+export function frameOf(thing, { flip = false, shift = 0 } = {}) {
   const [hx, hz, turn] = KINDS[thing.is].home
   const from = turn * RAD
   const by = thing.angle
@@ -101,8 +108,10 @@ function arrange(room) {
   const [w, d] = room.size
   const solid = room.things.filter((t) => !t.wall && !t.on && !KINDS[t.is].flat && !(t.low > 1.25))
   // The chair at a desk is in the way too.
+  const chairs = []
   for (const desk of solid.filter((t) => t.is === 'desk')) {
     const [x, z] = frameOf(desk).point(CHAIR.x, CHAIR.z)
+    chairs.push({ desk, x, z })
     solid.push({ is: 'stool', id: 'desk chair', x, z, angle: 0, size: [0.42, 0.42, 0.8] })
   }
   const edges = solid.map(edgeOf)
@@ -367,6 +376,8 @@ function arrange(room) {
     },
     uses,
     blocked,
+    /** Where the chair of each desk stands when nobody is using it. */
+    chairs,
     doors,
     reach,
     route,

@@ -5,7 +5,7 @@ const RAD = Math.PI / 180
 
 /** Furniture that the first room does not have. Each is drawn with its back at -z and its front at +z. */
 export function addMore(make, o) {
-  const { P, add, block, rod, lathe, mat, shade, woodOf, mug, moves, touch, has } = o
+  const { P, add, block, rod, lathe, mat, shade, woodOf, mug, moves, touch, has, inUse } = o
   const { lampShade, glowAt, oak, walnut, cream, brass, dark, bulbMat } = o
   const steel = mat({ color: '#c9cdcf', metalness: 0.6, roughness: 0.35 })
   const legs = (it, w, d, high, material, r = 0.02) => {
@@ -192,6 +192,7 @@ export function addMore(make, o) {
         add(new THREE.TorusGeometry(0.025, 0.008, 8, 18), red, [s * 0.145, 0.09, 0], pan, {
           turn: [Math.PI / 2, 0, 0],
         })
+      if (!inUse('cook', t)) return
       // Steam
       has.pan = pan
       has.steam = Array.from({ length: 4 }, () => {
@@ -281,8 +282,9 @@ export function addMore(make, o) {
       add(new THREE.SphereGeometry(0.014, 14, 10), dark, [0, 0.145, 0], it)
       add(new THREE.TorusGeometry(0.075, 0.009, 8, 26, Math.PI), dark, [0, 0.105, 0], it)
       add(rod(0.012, 0.09, 0.018), tin, [0.105, 0.085, 0], it, { turn: [0, 0, -0.9] })
-      has.cup = mug(it, [-0.2, 0, 0.05], '#f3ead9')
-      has.cup.traverse((m) => moves.add(m))
+      const cup = mug(it, [-0.2, 0, 0.05], '#f3ead9')
+      if (inUse('sip', t)) has.cup = cup
+      cup.traverse((m) => moves.add(m))
       mug(it, [-0.24, 0, -0.09], '#8fb5a7')
     },
     tv(t, it) {

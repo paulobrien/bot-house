@@ -91,6 +91,9 @@ export const KINDS = {
 export const SHAPES = ['box', 'soft', 'round', 'ball', 'cone']
 /** Those that a `colour` makes no difference to. */
 export const UNTINTED = [
+  'desk',
+  'pendant',
+  'window',
   'bookcase',
   'clock',
   'noticeboard',

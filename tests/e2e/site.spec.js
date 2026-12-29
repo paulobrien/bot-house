@@ -223,3 +223,19 @@ test('takes either kind of file in either place, and saves the rooms', async ({ 
   expect(file).toEqual(JSON.parse(readFileSync('tests/homes/bedroom.json', 'utf8')))
   expect(statSync(await saved('Save a picture of the rooms')).size).toBeGreaterThan(100_000)
 })
+
+test('opens at night with the only bed in another room', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 5, 1, 23, 30))
+  await page.evaluate(() => {
+    const door = (to) => ({ is: 'door', wall: 'back', at: [1, 0], to })
+    const rooms = [
+      { name: 'Living', things: [door('Bedroom'), { is: 'armchair', at: [3.5, 0.6] }] },
+      { name: 'Bedroom', things: [door('Living'), { is: 'bed', at: [4, 2] }] },
+    ]
+    const kept = { rooms: { format: 'botdeck-home/1', rooms } }
+    localStorage.setItem('muse-room', JSON.stringify(kept))
+  })
+  await page.reload()
+  await expect(page.locator('#loading')).toBeHidden()
+  await expect(page.getByLabel('Which room')).toHaveValue('Bedroom')
+})

@@ -1,6 +1,6 @@
 import { WALLS } from './decor.js'
 import usual from './homes/usual.json' with { type: 'json' }
-import { corners, hits, layoutOf, overlap, turnBy } from './plan.js'
+import { halves, hits, layoutOf, overlap, turnBy } from './plan.js'
 import { DOOR, FLOORS, HIGH, KINDS, PATTERNS, PICTURES, SHAPES, UNTINTED, WOODS } from './things.js'
 
 // Reads a file of rooms. It is plain data, and nothing in it is ever run. As for a character, every
@@ -16,7 +16,7 @@ const isColour = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v)
 const isName = (v) =>
-  typeof v === 'string' && v.trim() !== '' && /^[\p{L}\p{N} .,!?&+'’#/:()-]{1,40}$/u.test(v)
+  typeof v === 'string' && v.trim() !== '' && /^[\p{L}\p{M}\p{N} .,!?&+'’#/:()_-]{1,40}$/u.test(v)
 const NAMED = '1 to 40 letters, numbers, spaces or simple punctuation'
 const round = (v) => Math.round(v * 100) / 100
 /** Something from the file, short enough to repeat in a message. */
@@ -54,7 +54,14 @@ export function readHome(file) {
     bad(`The file has to start with "format": "${HOME_FORMAT}".`)
     return refused()
   }
-  if (JSON.stringify(file).length > HOME_LIMITS.bytes) {
+  let letters
+  try {
+    letters = JSON.stringify(file).length
+  } catch {
+    // Lists inside lists, thousands deep
+    letters = Infinity
+  }
+  if (letters > HOME_LIMITS.bytes) {
     bad(`The file is too long. The most is ${HOME_LIMITS.bytes} letters, without spaces.`)
     return refused()
   }
@@ -68,9 +75,9 @@ export function readHome(file) {
   const names = rooms.map(({ name }) => name)
   for (const [i, name] of names.entries())
     if (names.indexOf(name) !== i) bad(`Two rooms are called "${name}". Give each its own name.`)
-  if (problems.length) return refused()
-
+  // What could be read is checked as well, so that everything can be put right in one go.
   for (const room of rooms) {
+    if (problems.length >= MOST_PROBLEMS) return refused()
     for (const { to } of room.things) {
       if (to === undefined) continue
       const other = rooms.find(({ name }) => name === to && name !== room.name)
@@ -78,7 +85,7 @@ export function readHome(file) {
       else if (!other.things.some((thing) => thing.to === room.name))
         bad(`${other.name}: needs a door back to "${room.name}".`)
     }
-    check(room, bad, note)
+    check(room, bad, note, () => problems.length >= MOST_PROBLEMS)
   }
   const reached = new Set([names[0]])
   for (const name of reached)
@@ -202,6 +209,10 @@ function readRoom(file, index, bad, note) {
         say(`"${side}" of ${who} has to be from ${least} to ${most}, not ${text(it[side])}.`)
       else size[k] = it[side]
     }
+    if (it.round === true && it.is === 'table') {
+      if (it.deep !== undefined) say(`${who} is round, so give it "wide" and not "deep".`)
+      size[1] = size[0]
+    }
     if (it.is === 'rug' && it.deep === undefined) size[1] = size[0]
     const thing = { is: it.is, id, size, turn: 0 }
     if (it.turn !== undefined && !kind.wall) {
@@ -250,7 +261,7 @@ function readRoom(file, index, bad, note) {
         parts += thing.parts.length
     }
     if (!place(thing, it, room, ids, say, who)) continue
-    ids.set(id, thing)
+    ids.set(id, ids.has(id) ? 'several' : thing)
     room.things.push(thing)
   }
   if (parts > HOME_LIMITS.partsInRoom)
@@ -270,10 +281,15 @@ function place(thing, it, room, ids, say, who) {
     if (!kind.small) return
     const base = ids.get(it.on)
     if (!base) return say(`${who} is on ${text(it.on)}, which has to come before it in the list.`)
+    if (base === 'several')
+      return say(`${who} is on ${text(it.on)}, but there are several. Give each its own "id".`)
     const { top } = KINDS[base.is]
     if (!top) return say(`nothing can stand on the ${base.id}.`)
     const [dx, dz] = spot ?? [0, 0]
-    if (Math.abs(dx) > base.size[0] / 2 || Math.abs(dz) > base.size[1] / 2)
+    const over = base.round
+      ? Math.hypot(dx, dz) > base.size[0] / 2
+      : Math.abs(dx) > base.size[0] / 2 || Math.abs(dz) > base.size[1] / 2
+    if (over)
       return say(`${who} is over the edge of the ${base.id}. "at" is measured from its middle.`)
     const [x, z] = turnBy([dx, dz], base.angle)
     return Object.assign(thing, {
@@ -339,12 +355,28 @@ function readParts(parts, say, who, { tint, flag, bad, name }) {
   }
   return good
 }
+/** How far a shape goes each way from its middle, turned in the order that three.js turns it. */
+function spread({ shape, size, turn }) {
+  const [w, h, d] = size.map((n) => n / 2)
+  const [a, b, c] = turn.map((n) => n * RAD)
+  const [ca, sa, cb, sb, cc, sc] = [a, b, c].flatMap((n) => [Math.cos(n), Math.sin(n)])
+  return [
+    [cb * cc, -cb * sc, sb],
+    [ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb],
+    [sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb],
+  ].map(([x, y, z]) => {
+    if (shape === 'ball') return Math.hypot(x * w, y * h, z * d)
+    if (shape === 'round' || shape === 'cone') return Math.abs(y * h) + Math.hypot(x * w, z * d)
+    return Math.abs(x * w) + Math.abs(y * h) + Math.abs(z * d)
+  })
+}
 /** Its size is that of its parts, so that nobody walks through them. */
 function measureParts(thing) {
-  const reach = (k, half) =>
-    Math.max(0.05, ...thing.parts.map(({ at, size }) => Math.abs(at[k]) + size[k] / half))
-  thing.size = [reach(0, 2) * 2, reach(2, 2) * 2, reach(1, 2)]
-  thing.low = Math.max(0, Math.min(3, ...thing.parts.map(({ at, size }) => at[1] - size[1] / 2)))
+  const far = thing.parts.map((part) => ({ at: part.at, by: spread(part) }))
+  const reach = (k) => Math.max(0.05, ...far.map(({ at, by }) => Math.abs(at[k]) + by[k]))
+  const top = Math.max(0.05, ...far.map(({ at, by }) => at[1] + by[1]))
+  thing.size = [reach(0) * 2, reach(2) * 2, top]
+  thing.low = Math.max(0, Math.min(3, ...far.map(({ at, by }) => at[1] - by[1])))
 }
 
 // ---- Whether it makes sense ----
@@ -361,17 +393,27 @@ const DOES = {
   cook: 'stand at it',
 }
 
+const clearFor = (mode, thing) => {
+  if (mode === 'desk') return 'Leave about 1.4 m clear in front of it, for the chair.'
+  if (thing.on) return `Leave about 0.8 m clear in front of the ${thing.on.id}.`
+  if (['read', 'cook', 'work', 'nap'].includes(mode))
+    return 'Leave about 0.8 m clear in front of it.'
+  return 'Leave about 0.8 m clear beside it.'
+}
+
 /** Whether everything fits, and somebody can get to it. */
-function check(room, bad, note) {
+function check(room, bad, note, full) {
   const [w, d] = room.size
   const say = (text) => bad(`${room.name}: ${text}`)
-  const floor = room.things.filter((t) => !t.wall && !t.on && !KINDS[t.is].flat)
-  for (const t of floor) {
+  const lying = room.things.filter((t) => !t.wall && !t.on)
+  const floor = lying.filter((t) => !KINDS[t.is].flat)
+  for (const t of lying) {
+    const [across, along] = halves(t)
     const over = [
-      ['left', Math.min(...corners(t).map(([x]) => x)) + w / 2],
-      ['back', Math.min(...corners(t).map(([, z]) => z)) + d / 2],
-      ['right', w / 2 - Math.max(...corners(t).map(([x]) => x))],
-      ['front', d / 2 - Math.max(...corners(t).map(([, z]) => z))],
+      ['left', t.x - across + w / 2],
+      ['back', t.z - along + d / 2],
+      ['right', w / 2 - t.x - across],
+      ['front', d / 2 - t.z - along],
     ]
     for (const [side, gap] of over)
       if (gap < -0.04)
@@ -396,7 +438,9 @@ function check(room, bad, note) {
       if (a.wall !== b.wall || KINDS[a.is].loose || KINDS[b.is].loose) continue
       const across = (a.size[0] + b.size[0]) / 2 - Math.abs(a.along - b.along)
       const up = (a.size[2] + b.size[2]) / 2 - Math.abs(a.y - b.y)
-      if (across > 0.02 && up > 0.02)
+      // Holes in a wall may not touch.
+      const slack = [a, b].every((t) => t.is === 'door' || t.is === 'window') ? -0.02 : 0.02
+      if (across > slack && up > slack)
         say(`the ${a.id} and the ${b.id} are in the same place on the wall.`)
     }
     for (const t of floor) {
@@ -412,15 +456,17 @@ function check(room, bad, note) {
     if (t.size[2] > 1.2 && t.x / w + t.z / d > 0.3)
       note(`${room.name}: the ${t.id} is tall and near the front, so it hides part of the room.`)
 
+  // Finding ways about is the slow part, and there is enough to put right first.
+  if (full()) return
   const layout = layoutOf(room)
   if (!layout.open) return say('there is nowhere to stand. Leave more of the floor clear.')
   for (const { to, before } of layout.doors)
     if (!layout.reach(before))
-      say(`something is in the way of the door to "${to}". Keep 0.6 m clear in front of it.`)
+      say(`something is in the way of the door to "${to}". Keep 0.7 m clear in front of it.`)
   const told = new Set()
   for (const { thing, mode } of layout.blocked) {
     if (told.has(thing)) continue
     told.add(thing)
-    say(`it cannot ${DOES[mode]} (${thing.id}). Leave about 0.8 m clear beside it.`)
+    say(`it cannot ${DOES[mode]} (${thing.id}). ${clearFor(mode, thing)}`)
   }
 }

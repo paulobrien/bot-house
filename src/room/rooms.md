@@ -49,8 +49,9 @@ Furniture that stands against a wall you are not keeping still goes in the room:
 - `turn` is in degrees. At `0` its back is to the back wall. At `90` its back is to the left wall. At `-90` its back is to the right side, and at `180` to the front. So something 0.5 m deep against the left wall is at `[0.27, …]` with `"turn": 90`.
 - `wide` is always side to side as you face the thing, and `deep` is front to back, whichever way it is turned.
 - On a wall, give `"wall": "back"` or `"left"`, and `at` as `[along the wall from the far corner, height of its middle]`. The walls are 3.1 m high. Eye level is about 1.6 m. A door's height is ignored.
-- `on` puts a small thing on something **earlier in the list**. Its `at` is then measured from the middle of that thing. Add an `id` if there are two of the same.
-- Leave at least 0.6 m to walk through, and 0.8 m clear at one side of the bed, in front of the desk and in front of a sofa or armchair.
+- `on` puts a small thing on something **earlier in the list**. Its `at` is then measured from the middle of that thing. If there are two of the same, give each its own `id`.
+- Leave at least 0.7 m to walk through and in front of a door. Leave 0.8 m clear at one side of the bed, and in front of a sofa, armchair, bookcase or cooker, or of whatever a kettle stands on. Leave 1.4 m clear in front of a desk, where its chair goes.
+- If there are two of something, such as two beds, it uses the first that it can get to.
 - A home can have several rooms. Give each a `door` with `"to"` and the name of the other room. A door with no `"to"` is only for show.
 - It needs somewhere to work: a desk, an armchair, a sofa, or a `chair` with 0.8 m clear in front of it.
 
@@ -61,10 +62,10 @@ The first size is what you get if you give none. Those in brackets can be change
 {things}
 
 - `floor.kind` is `boards`, `herringbone`, `tiles`, `carpet` or `plain`.
-- `colour` changes the main colour of a thing: the cloth of a chair, the cover of a bed, the pot of a plant, the stand of a lamp, the frame of a TV, the front of drawers. A bookcase, clock, noticeboard, mirror, shelf, side table, cat and string lights have none. `wood` changes its wood: `oak`, `walnut`, or a colour.
+- `colour` changes the main colour of a thing: the cloth of a chair, the cover of a bed, the pot of a plant, the stand of a lamp, the frame of a TV, the front of drawers. A desk, window, hanging lamp, bookcase, clock, noticeboard, mirror, shelf, side table, cat and string lights have none. `wood` changes its wood: `oak`, `walnut`, or a colour.
 - `rug`: `pattern` is `rings`, `stripes`, `checks`, `stars` or `plain` (with `colour`). `"square": true` gives it corners.
 - `picture`: `pattern` is `sunset`, `mountains`, `moon`, `flowers`, `blocks` or `plain`.
-- `table`: `"round": true`. `counter`: `"sink": true`. `window`: `"curtains"` is a colour, or `false` for none.
+- `table`: `"round": true`, with `wide` and no `deep`. `counter`: `"sink": true`. `window`: `"curtains"` is a colour, or `false` for none.
 - `bed`: `sheets` is the colour of the sheet and pillows. `window`: `wood` is the colour of its frame.
 - `picture`, `mirror`, `door`: `wood` is the colour of the frame.
 - One window for each room, for now. Keep the larger one, and use one `window` for two side by side.

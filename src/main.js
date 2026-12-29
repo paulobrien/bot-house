@@ -72,6 +72,8 @@ try {
     home: kept.rooms,
     decor: kept,
     moved: () => {
+      // It may start in another room, before there is anything to ask.
+      if (!room) return
       where()
       things()
     },
@@ -215,9 +217,9 @@ function wear(raw) {
   measure(file)
 }
 function furnish(raw) {
-  const { home, notes } = readHome(raw)
-  const problems = room.furnish(raw)
-  if (!home || problems.length) return result('rooms', 'This needs fixing first:', problems)
+  const { home, notes, problems } = readHome(raw)
+  if (home) problems.push(...room.furnish(raw))
+  if (problems.length) return result('rooms', 'This needs fixing first:', problems)
   keep({ rooms: raw })
   $('rooms-paste').value = ''
   const names = new Intl.ListFormat('en-GB').format(home.rooms.map(({ name }) => name))

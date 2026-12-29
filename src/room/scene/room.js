@@ -243,6 +243,7 @@ export function makeRoom(
     })
   /** Shows another room, with whoever lives here coming in by its door. */
   function enter(there, door) {
+    through = null
     here = there
     stage = build(there)
     stage.scene.add(resident.root)
@@ -268,7 +269,6 @@ export function makeRoom(
       fade = Math.min(1, fade + dt / FADE)
       if (fade === 1) {
         const { to, from } = through
-        through = null
         const back = to.layout.doors.find((d) => d.to === from)
         enter(to, back)
         focus.set(back.before[0], 1, back.before[1])
@@ -277,6 +277,15 @@ export function makeRoom(
       }
     } else if (fade) fade = Math.max(0, fade - dt / FADE)
     canvas.style.opacity = fade ? String(1 - fade * fade * (3 - 2 * fade)) : ''
+  }
+  /** Ends a walk through a door at once, so that a room that stops is not left half faded. */
+  function arrive() {
+    if (through) {
+      enter(through.to, null)
+      resident.jump('idle', now)
+    }
+    fade = 0
+    canvas.style.opacity = ''
   }
   /** Where the picture leans in to, at a door, and how much. */
   const focus = new THREE.Vector3()
@@ -568,7 +577,9 @@ export function makeRoom(
   }
   /** Is at once where it should be, for a room that is still. */
   function settleIn(mode) {
-    while (INSTEAD[mode] && !isAnywhere(mode)) mode = mode === 'work' ? 'idle' : INSTEAD[mode]
+    errand = null
+    while (INSTEAD[mode] && !isAnywhere(mode))
+      mode = mode === 'work' && !isAnywhere('desk') ? 'idle' : INSTEAD[mode]
     const there =
       INSTEAD[mode] && !here.layout.has(mode) ? nearest((r) => r.layout.has(mode)) : here
     if (there !== here) enter(there, null)
@@ -732,9 +743,9 @@ export function makeRoom(
   function visit(name) {
     const there = rooms.find((r) => r.name === name)
     if (!there) return
-    if (there === here) return resident.set('walk', now)
-    if (playing) head(there, 'walk')
+    if (playing || there === here) head(there, 'walk')
     else {
+      errand = null
       enter(there, null)
       resident.jump('idle', now)
     }
@@ -824,6 +835,7 @@ export function makeRoom(
       ready = true
       if (first && !on) still()
       if (on === playing) return
+      if (!on) arrive()
       playing = on
       before = 0
       controls.enableDamping = on

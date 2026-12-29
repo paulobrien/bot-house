@@ -7,6 +7,8 @@ import { makeOutside } from './outside.js'
 import * as P from './paint.js'
 import { makeCat } from './pet.js'
 import { addMore } from './pieces.js'
+import { CHAIR } from './places.js'
+import { frameOf, layoutOf } from './plan.js'
 import { DOOR, HIGH as H, KINDS } from './things.js'
 import { makeChair, makeConfetti } from './props.js'
 import { sheet } from './shapes.js'
@@ -96,6 +98,8 @@ export function makeStage(renderer, clock, room, environment) {
   /** Something to touch. Its space is worked out before the shapes are joined together. */
   const touch = (name, object, spare = 0.02) => touchable.push([name, object, spare])
   const has = {}
+  /** Whether this is the one that gets used, where there are several of a kind. */
+  const inUse = (mode, t) => (layoutOf(room).uses.get(mode)?.thing ?? t) === t
 
   // ---- The shell ----
   add(block(W + 0.36, 0.3, D + 0.36, 0.03), walnut, [-0.0, -0.158, 0])
@@ -152,8 +156,16 @@ export function makeStage(renderer, clock, room, environment) {
         .lineTo(-long / 2, H)
         .closePath()
       for (const t of holes.filter((h) => h.is === 'window')) {
-        const [l, r] = [x(t.along) - t.size[0] / 2, x(t.along) + t.size[0] / 2]
-        const [b, u] = [t.y - t.size[2] / 2, t.y + t.size[2] / 2]
+        const most = long / 2 - 0.01
+        const [l, r] = [
+          Math.max(-most, x(t.along) - t.size[0] / 2),
+          Math.min(most, x(t.along) + t.size[0] / 2),
+        ]
+        // A hole that reaches the edge of the wall could not be cut out of it.
+        const [b, u] = [
+          Math.max(0.01, t.y - t.size[2] / 2),
+          Math.min(H - 0.01, t.y + t.size[2] / 2),
+        ]
         const cut = new THREE.Path()
         cut.moveTo(l, b).lineTo(l, u).lineTo(r, u).lineTo(r, b).closePath()
         wall.holes.push(cut)
@@ -415,17 +427,17 @@ export function makeStage(renderer, clock, room, environment) {
     },
     desk(t, it) {
       shade(t, 2.5, 1.25)
-      has.seat = true
-      has.desk = it
+      const used = inUse('desk', t)
+      if (used) has.desk = it
       const body = woodOf(t, oak)
       add(block(0.8, 0.045, 1.9, 0.018), body, [0, 0.62, 0], it)
       for (const x of [-0.32, 0.32])
         for (const z of [-0.85, 0.85]) add(rod(0.018, 0.6, 0.028), body, [x, 0.3, z], it)
       add(block(0.6, 0.15, 0.46, 0.015), body, [-0.04, 0.53, 0.55], it)
       add(new THREE.SphereGeometry(0.016, 14, 10), brass, [0.27, 0.53, 0.55], it)
-      has.screenArt = P.dashboard(clock)
+      has.screenArt ??= P.dashboard(clock)
       add(block(0.035, 0.56, 0.86, 0.02), dark, [-0.17, 1.06, -0.05], it)
-      has.screen = add(
+      const screen = add(
         new THREE.PlaneGeometry(0.82, 0.512),
         new THREE.MeshBasicMaterial({ map: has.screenArt }),
         [-0.15, 1.06, -0.05],
@@ -464,7 +476,8 @@ export function makeStage(renderer, clock, room, environment) {
       add(rod(0.006, 0.2), mat({ color: '#e3b65f' }), [0.02, 0.026, 0.09], book, {
         turn: [Math.PI / 2, 0, 0.5],
       })
-      moves.add(has.screen)
+      moves.add(screen)
+      ;(has.screens ??= []).push(screen)
     },
     noticeboard(t, it) {
       it.position.addScaledVector(facing(t), 0.03)
@@ -643,11 +656,12 @@ export function makeStage(renderer, clock, room, environment) {
       add(rod(0.26, 0.03), woodOf(t, walnut), [0, 0.48, 0], it)
       add(rod(0.022, 0.46), woodOf(t, walnut), [0, 0.24, 0], it)
       add(rod(0.17, 0.025), woodOf(t, walnut), [0, 0.013, 0], it)
-      has.cup = mug(it, [0.06, 0.495, 0.08], '#f3ead9')
+      const cup = mug(it, [0.06, 0.495, 0.08], '#f3ead9')
+      if (inUse('sip', t)) has.cup = cup
       add(block(0.2, 0.03, 0.15, 0.008), mat({ color: '#5f7f73' }), [-0.08, 0.512, -0.05], it, {
         turn: [0, 0.4, 0],
       })
-      has.cup.traverse((m) => moves.add(m))
+      cup.traverse((m) => moves.add(m))
     },
     clock(t, it) {
       has.dial ??= P.clock(clock)
@@ -738,8 +752,7 @@ export function makeStage(renderer, clock, room, environment) {
         [0, 0, 0],
         it,
       )
-      has.blanket = blanket
-      has.wide = wide - 0.02
+      if (inUse('sleep', t)) Object.assign(has, { blanket, wide: wide - 0.02 })
       moves.add(blanket)
     },
     lights(t, it) {
@@ -772,7 +785,7 @@ export function makeStage(renderer, clock, room, environment) {
       cat.root.position.set(t.x, 0.024, t.z)
       // It was drawn facing a little to one side.
       cat.root.rotation.y += t.angle
-      has.cat = cat
+      if (inUse('stroke', t)) has.cat = cat
       scene.add(cat.root)
       cat.root.traverse((m) => moves.add(m))
       touch('cat', cat.root)
@@ -822,6 +835,7 @@ export function makeStage(renderer, clock, room, environment) {
     moves,
     touch,
     has,
+    inUse,
     lampShade,
     glowAt,
     sides,
@@ -874,12 +888,18 @@ export function makeStage(renderer, clock, room, environment) {
     return z
   })
   // What moves about, or comes and goes
-  const seat = has.seat ? makeChair() : null
+  const chairs = layoutOf(room).chairs.map(({ desk, x, z }) => {
+    const chair = makeChair()
+    // Pushed out a little, as whoever works here leaves it.
+    chair.put({ x, z, turn: frameOf(desk).face(CHAIR.face), high: CHAIR.y + 0.2, behind: 0.02 })
+    return { chair, desk }
+  })
+  const seat = chairs.find(({ desk }) => inUse('desk', desk))?.chair ?? null
   const confetti = makeConfetti()
   scene.add(confetti.object)
-  if (seat) {
-    scene.add(seat.object)
-    seat.object.traverse((m) => moves.add(m))
+  for (const { chair } of chairs) {
+    scene.add(chair.object)
+    chair.object.traverse((m) => moves.add(m))
   }
 
   // Draws everything that never moves in as few pieces as possible.
@@ -1083,7 +1103,8 @@ export function makeStage(renderer, clock, room, environment) {
     renderer.toneMappingExposure = now.exposure
     outside.show(time, amount)
     for (const run of extra) run(time, now)
-    has.screen?.material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
+    for (const { material } of has.screens ?? [])
+      material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
   }
 
   /** Puts words on the cards, and takes the rest down. Null is for a board that is only a picture. */

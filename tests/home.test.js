@@ -66,6 +66,117 @@ for (const [what, things, message, more] of [
   })
 }
 
+test('says at once what is written wrongly and what does not fit', () => {
+  const { problems } = home([
+    { is: 'plant', at: [1, 3], color: '#ffffff' },
+    { is: 'bed', at: [0, 3] },
+  ])
+  for (const message of [/"color"/, /out of the room/])
+    assert.ok(
+      problems.some((problem) => message.test(problem)),
+      problems.join('\n'),
+    )
+})
+
+const made = (part) => ({ is: 'made', at: [1, 3], parts: [{ shape: 'box', ...part }] })
+for (const [what, things, message] of [
+  ['a rug outside', [{ is: 'rug', at: [9, 3] }], /the rug goes .* out of the room at the right/],
+  ['a hanging lamp outside', [{ is: 'pendant', at: [-40, 3] }], /the pendant goes/],
+  [
+    'a turned shape through a wall',
+    [{ ...made({ size: [3, 1, 0.1], turn: [0, 90, 0] }), at: [3, 5] }],
+    /out of the room at the front/,
+  ],
+  [
+    'a round table that is also deep',
+    [{ is: 'table', at: [2, 3], round: true, wide: 1, deep: 0.6 }],
+    /is round, so give it "wide"/,
+  ],
+  [
+    'a round table through a wall',
+    [{ is: 'table', at: [3, 5.6], round: true, wide: 2.2 }],
+    /at the front/,
+  ],
+  [
+    'something on one of two tables',
+    [
+      { is: 'table', at: [1, 2] },
+      { is: 'table', at: [1, 4] },
+      { is: 'vase', on: 'table' },
+    ],
+    /there are several/,
+  ],
+  [
+    'a desk with no room for its chair',
+    [
+      { is: 'desk', at: [1, 0.45] },
+      { is: 'counter', at: [1, 2], wide: 2.4 },
+    ],
+    /1\.4 m clear in front/,
+  ],
+])
+  test(`says what is wrong with ${what}`, () => {
+    const { problems } = home(things)
+    assert.ok(
+      problems.some((problem) => message.test(problem)),
+      problems.join('\n'),
+    )
+  })
+
+test('takes a turned shape and a round table for the size that they are', () => {
+  const things = [
+    { ...made({ size: [3, 1, 0.1], turn: [0, 90, 0] }), at: [0.1, 3] },
+    { is: 'table', at: [3, 5.75], round: true, wide: 0.4 },
+    { is: 'rug', at: [3, 3], turn: 45, wide: 4 },
+  ]
+  assert.deepEqual(home(things).problems, [])
+})
+
+test('takes names in other alphabets', () => {
+  for (const name of ['बैठक', 'غُرْفَة', '客厅', 'lamp_1'])
+    assert.deepEqual(home([{ is: 'stool', id: name, at: [1, 3] }], { name }).problems, [], name)
+})
+
+test('refuses what is nested too deeply, and answers a crowded file quickly', () => {
+  let deep = 1
+  for (let i = 0; i < 20_000; i++) deep = [deep]
+  assert.match(readHome({ format: HOME_FORMAT, rooms: deep }).problems[0], /too long|1 to 6 rooms/)
+  const rooms = Array.from({ length: 6 }, (_, k) => ({
+    name: `R${k}`,
+    size: [7, 7],
+    things: Array.from({ length: 60 }, (_, i) => ({
+      is: 'counter',
+      wide: 3.4,
+      at: [3.5, 3.5],
+      turn: i,
+    })),
+  }))
+  const { problems } = readHome({ format: HOME_FORMAT, rooms })
+  assert.equal(problems.length, 30)
+})
+
+test('uses the first of two beds or desks, and keeps clear of the chair at each', () => {
+  const things = [
+    { is: 'armchair', at: [3.5, 0.6] },
+    { is: 'bed', id: 'left bed', at: [0.6, 1.1] },
+    { is: 'bed', id: 'right bed', at: [6.3, 1.1] },
+    { is: 'desk', id: 'one', at: [1.7, 6.5], turn: 180 },
+    { is: 'desk', id: 'two', at: [5, 6.5], turn: 180 },
+  ]
+  const { home: two, problems } = readHome({
+    format: HOME_FORMAT,
+    rooms: [{ name: 'A', size: [7, 7], things }],
+  })
+  assert.deepEqual(problems, [])
+  const { uses, chairs } = layoutOf(two.rooms[0])
+  assert.equal(uses.get('sleep').thing.id, 'left bed')
+  assert.equal(uses.get('desk').thing.id, 'one')
+  assert.deepEqual(
+    chairs.map(({ desk }) => desk.id),
+    ['one', 'two'],
+  )
+})
+
 test('refuses odd files without an error, and does not repeat much of them', () => {
   const long = 'x'.repeat(5000)
   const rooms = (...list) => ({ format: HOME_FORMAT, rooms: list })

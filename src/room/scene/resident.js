@@ -171,7 +171,8 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
 
   /** What the character is asked to do: anything in `DOING`. */
   function set(mode, now) {
-    if (at.mode === mode || !DOING.has(mode)) return
+    // Walking may also be on the way to something, which a stroll takes the place of.
+    if ((at.mode === mode && !(mode === 'walk' && at.then)) || !DOING.has(mode)) return
     // Nothing can be changed half way through a door.
     if (at.mode === 'leave' || at.mode === 'arrive') return
     if (PLACES[mode] && !layout.has(mode)) mode = 'idle'
