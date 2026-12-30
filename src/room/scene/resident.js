@@ -114,6 +114,11 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     after: null,
     /** Whether it has a plate of food, and how far its fork is on the way up. */
     plate: false,
+    /** How much is left on it, where it goes on the table, and how far it is from its hands to there. */
+    left: 1,
+    table: null,
+    laid: 0,
+    pulled: 0,
     lift: 0,
   }
   const palms = [new THREE.Vector3(), new THREE.Vector3()]
@@ -197,7 +202,8 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     // Nothing can be changed half way through a door.
     if (at.mode === 'leave' || at.mode === 'arrive') return
     if (mode === 'eat') at.plate = layout.has('eat')
-    else if (mode !== 'leave') at.plate = false
+    // One on the way to a table goes through doors, and one that has been used stays there.
+    else if (mode !== 'leave' || at.place === 'eat') at.plate = false
     if (calm) at.carry = mode === 'cuddle' && layout.has(mode)
     else if (mode === 'cuddle' && !at.carry && layout.has(mode)) mode = 'lift'
     else if (at.carry && mode !== 'cuddle' && mode !== 'put') {
@@ -246,6 +252,9 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
 
   /** Puts the character straight into a place or a mode, for a room that starts still. */
   function jump(mode, now) {
+    // Not in a doorway, or on the stairs
+    if (at.mode === 'leave' || at.mode === 'arrive')
+      root.position.set(layout.spots[0].x, 0, layout.spots[0].z)
     calm = true
     at.mode = ''
     set(mode, now)
@@ -280,7 +289,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
   function live(next, door, now) {
     layout = next
     Object.assign(at, { place: null, then: null, path: [], s: 0, way: 1, edge: EDGE.made })
-    Object.assign(at, { carry: false, after: null })
+    Object.assign(at, { carry: false, after: null, pulled: 0, laid: 0 })
     at.chair = CHAIR.x
     at.off = { x: 0, y: 0, z: 0, face: 0 }
     const from = door ? door.through.at(-1) : [layout.spots[0].x, layout.spots[0].z]
@@ -328,7 +337,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     }
     let snap = 9
     let [inUse, pour, sup, glance, fork] = [null, 0, 0, 0, 0]
-    const dish = { on: null, left: 1, full: false }
+    const dish = { full: false }
     for (const hand of hands) hand.want = hand.tap = 0
     if (holding) {
       go.left = go.right = 0.09
@@ -574,7 +583,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
         fork = 0
         showing = 'grin'
       }
-      dish.left = Math.max(0, 1 - t / MEAL)
+      at.left = Math.max(0, 1 - t / MEAL)
     } else if (at.mode === 'cuddle') {
       // Strokes the cat, and stops for a moment now and then.
       go.nod = 0.15
@@ -880,8 +889,13 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
       }
     }
     const plated = at.plate && !at.carry
-    if (plated && at.place === 'eat' && at.s > 0.55) dish.on = layout.use('eat').plate
-    else if (plated)
+    const laying = plated && at.place === 'eat' && at.s > 0.55
+    if (laying) at.table = layout.use('eat').plate
+    // One that has been left stays where it is while it goes.
+    if (plated) at.laid += within((laying ? 1 : 0) - at.laid, 2.5 * dt)
+    const pulled = at.place === 'eat' ? gentle(Math.min(1, at.s / 0.5)) : 0
+    at.pulled += within(pulled - at.pulled, 3.5 * dt)
+    if (plated && !laying)
       for (const hand of hands) {
         hand.want = 1
         hand.goal.set(hand.side * 0.15, 0.5, fig.desk.z + 0.16)
@@ -917,7 +931,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
       arm.hand(palms[i])
     }
     const shown = [inUse, plated && 'plate', at.mode === 'eat' && t < MEAL && 'fork']
-    dish.lift = at.lift
+    Object.assign(dish, { lift: at.lift, left: at.left, on: at.table, laid: gentle(at.laid) })
     props.update(shown, palms, { pour, tip: sup * 0.7, plant: soil(), dish }, now, dt)
     if (k && isAtDesk(at.place)) at.chair = fromKeys.chair
     fig.tuck(pose.tuck)
@@ -966,10 +980,18 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     /** Its lap, for when that is nobody's business. */
     seatOf: (out) => tip.localToWorld(out.set(0, 0.1, 0.2)),
     /** Gives it a plate of food, to take to the table. */
-    serve: () => (at.plate = true),
+    serve: () => Object.assign(at, { plate: true, left: 1, laid: 0 }),
+    /** Whether it has a plate, on the way to the table or at it. */
+    get serving() {
+      return at.plate
+    },
+    /** What it is on its way to do in this room, if anything. */
+    get bound() {
+      return at.after ?? at.then
+    },
     /** How far the chair at the table is pulled out, 0 to 1. */
     get pulled() {
-      return at.place === 'eat' ? gentle(Math.min(1, at.s / 0.5)) : 0
+      return at.pulled
     },
     /** Whether it has the cat, and where that is held. */
     get carrying() {

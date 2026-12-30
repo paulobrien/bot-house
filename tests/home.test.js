@@ -586,3 +586,51 @@ test('the directions for rooms explain every kind, and their examples are right'
 test('a rooms file is written as it was read', () => {
   for (const [, file] of files) assert.deepEqual(JSON.parse(writeHome(file)), file)
 })
+
+test('keeps small things out of what hangs on the wall, and the chair of a desk clear', () => {
+  const counter = { is: 'counter', at: [1.5, 0.32] }
+  const cupboard = { is: 'cupboard', wall: 'back', at: [1.5, 1.7] }
+  const plant = (high) => ({ is: 'plant', on: 'counter', high })
+  const said = (...things) => home(things, { size: [6, 6] }).problems.join(' ')
+  const away = { is: 'desk', at: [2, 4.4] }
+  assert.match(
+    said(counter, cupboard, plant(1.4)),
+    /plant on the counter goes through the cupboard/,
+  )
+  assert.equal(said(counter, cupboard, plant(0.4)), '')
+  const { x, z } = layoutOf(home([away]).home.rooms[0]).chairs[0]
+  const spot = [x + 3, z + 3]
+  assert.match(said(away, { is: 'chair', at: spot }), /comes with its chair, so leave this one out/)
+  assert.match(
+    said(away, { is: 'side-table', at: spot }),
+    /side-table is where the chair of the desk/,
+  )
+})
+
+test('nobody walks through a low shelf', () => {
+  const at = (high) => {
+    const { rooms } = home([{ is: 'shelf', wall: 'left', at: [4, high] }]).home
+    return layoutOf(rooms[0]).gapAt(-2.6, 1)
+  }
+  assert.ok(at(0.6) < at(1.7) - 0.1)
+})
+
+test('does not send anybody above the top level', () => {
+  const up = { is: 'stairs', at: [4.8, 1.6], to: 'B' }
+  const down = { ...up, to: 'A' }
+  const level = HOME_LIMITS.levels[1]
+  const rooms = [
+    { name: 'A', level, things: [chair, up] },
+    { name: 'B', level, things: [chair, down] },
+  ]
+  const said = readHome({ format: HOME_FORMAT, rooms }).problems.join(' ')
+  assert.match(said, new RegExp(`give "A" "level": ${level - 1}`))
+})
+
+test('writes a name as it is, whatever is in it', () => {
+  const file = {
+    format: HOME_FORMAT,
+    rooms: [{ name: ':)","a":{}', things: [{ is: 'cat', id: 'a,' }] }],
+  }
+  assert.deepEqual(JSON.parse(writeHome(file)), file)
+})

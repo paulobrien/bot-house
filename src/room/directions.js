@@ -92,6 +92,7 @@ ${limits(SHAPES)}
 
 const ABOUT = {
   cabinet: 'a long low cabinet',
+  desk: 'it comes with its own chair, so do not add one',
   lights: 'string lights along a wall',
   pendant: 'a lamp hung from the ceiling, with `at` on the floor below it',
   lamp: 'a floor lamp',

@@ -108,6 +108,9 @@ function things() {
   thing('curtains').textContent = curtains ? 'Open the curtains' : 'Close the curtains'
   for (const button of document.querySelectorAll('[data-thing]')) {
     const { thing } = button.dataset
+    // A button that goes would take the place of whoever uses a keyboard with it.
+    if (button === document.activeElement && thing !== 'character' && !here.includes(thing))
+      $('room-shut').focus()
     button.hidden = thing !== 'character' && !here.includes(thing)
   }
   // These move, which nothing does while it is paused.
@@ -117,7 +120,9 @@ function things() {
 function where() {
   const { names, here } = room.rooms()
   $('where-set').hidden = $('whole').hidden = names.length < 2
-  $('where').replaceChildren(...names.map((name) => new Option(name, name)))
+  // Changing the list closes it, so that is only for other rooms.
+  if (names.join('\n') !== [...$('where').options].map(({ value }) => value).join('\n'))
+    $('where').replaceChildren(...names.map((name) => new Option(name, name)))
   $('where').value = here
 }
 const press = (button, on) => button.setAttribute('aria-pressed', String(on))

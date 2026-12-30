@@ -12,7 +12,10 @@ export const clean = (line) =>
 export function readGiven(command) {
   const [, , path] = process.argv
   try {
-    return JSON.parse(readFileSync(path, 'utf8'))
+    return JSON.parse(
+      // Some editors for Windows start a file with a mark.
+      readFileSync(path, 'utf8').replace(/^\uFEFF/, ''),
+    )
   } catch (error) {
     console.log(
       path

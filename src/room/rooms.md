@@ -52,7 +52,8 @@ Furniture that stands against a wall you are not keeping still goes in the room:
 - `on` puts a small thing on something **earlier in the list**. Its `at` is then `[to the right, forwards]` from the middle of that thing, as you face it, and turns with it. Two things on one table each need an `at`, or they are in the same place. If there are two of the same, give each its own `id`.
 - Leave at least 0.7 m to walk through and in front of a door. Leave 0.8 m clear at one side of the bed, and in front of a sofa, armchair, bookcase or cooker, or of whatever a kettle stands on. Leave 1.4 m clear in front of a desk, where its chair goes.
 - It eats at a `chair` that faces a `table` 0.5 m high or more, with the front of the chair within 0.3 m of the table. Leave 0.9 m clear at one side of the chair, to get on to it, and 0.3 m behind it, to pull it out.
-- If there are two of something, such as two beds, it uses the first that it can get to.
+- It also has to be able to walk up to a basin, a toilet, a bath, a side table, a cat or dog, and a plant 0.8 m high or more. A pet or a chair may not be under a table.
+- If there are two of something, such as two beds, it uses the first. It still has to be able to get to the other.
 - It needs somewhere to work: a desk, an armchair, a sofa, or a `chair` with 0.8 m clear in front of it.
 
 ### Several rooms, and upstairs

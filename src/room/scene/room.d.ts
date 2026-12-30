@@ -53,8 +53,8 @@ export interface Room {
   visit(name: string): void
   /** Puts these on the noticeboard, which holds 8. Null is for one with nothing to read. */
   pinUp(texts: string[] | null): void
-  /** Whether its assistant is doing something, which it does at the desk. */
-  setBusy(on: boolean): void
+  /** Whether its assistant is doing something, which it does at the desk. Null is for not knowing. */
+  setBusy(on: boolean | null): void
   /** Whether there is a note to hold up. */
   setNote(on: boolean): void
   /** Something good has happened. */

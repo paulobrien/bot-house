@@ -219,7 +219,7 @@ export function makeRoom(
   /** Does something, going to another room for it if need be. */
   function go(mode) {
     const elsewhere = isElsewhere(mode)
-    if (mode === 'eat') resident.serve()
+    if (mode === 'eat' && resident.mode !== 'eat') resident.serve()
     if (elsewhere) {
       while (!isAnywhere(mode) && INSTEAD[mode]) {
         const next = INSTEAD[mode]
@@ -227,6 +227,8 @@ export function makeRoom(
         mode = next
       }
     }
+    // On its way through a door, what can be done anywhere is for the room beyond.
+    if (!elsewhere && isPassing()) return void (errand = { there: null, mode })
     const there = elsewhere && !here.layout.has(mode) ? nearest((r) => r.layout.has(mode)) : here
     head(there ?? here, mode)
   }
@@ -241,9 +243,10 @@ export function makeRoom(
     }
     return null
   }
+  const isPassing = () => resident.mode === 'leave' || resident.mode === 'arrive'
   function head(there, mode) {
     if (there === here) {
-      if (resident.mode === 'leave') return void (errand = { there, mode })
+      if (isPassing()) return void (errand = { there, mode })
       errand = null
       return resident.set(mode, now)
     }
@@ -258,17 +261,22 @@ export function makeRoom(
   /** Puts other rooms in place of these, and carries on with the day in them. */
   function refurnish(home) {
     const old = rooms
+    const next = listed(home)
+    // One room is no house to look at. This needs the rooms that are still here.
+    const closes = whole && next.length < 2
+    if (closes) showWhole(false, true)
     errand = null
     through = null
     fade = 0
     resident.root.removeFromParent()
-    rooms = listed(home)
+    rooms = next
     house = houseOf(rooms.map(({ room }) => room))
-    if (whole && rooms.length < 2) showWhole(false)
     enter(rooms[0], null)
     for (const { stage } of old) if (stage) clear(stage.scene)
     settleIn(settle())
     still()
+    // Whoever is told may ask for these rooms again, so they have to be in place, and be kept.
+    if (closes) queueMicrotask(() => gone || tell())
   }
   /** Lets the graphics card forget what was in a room. */
   const clear = (scene) =>
@@ -299,7 +307,7 @@ export function makeRoom(
     stage.pinUp(pinned)
     stage.tick()
     stage.curtains(closed, 1)
-    stage.light(time, 1, {})
+    stage.light(time, 1, { lamp, power: part === 'office' ? 1 : 0 })
     resident.live(there.layout, door, now)
     size()
     moved?.(there.name)
@@ -370,7 +378,7 @@ export function makeRoom(
     return rested ? habit() : rest()
   }
   const routine = () => {
-    if (errand) head(errand.there, errand.mode)
+    if (errand) head(errand.there ?? here, errand.mode)
     else go(next())
     return 'idle'
   }
@@ -831,6 +839,8 @@ export function makeRoom(
     time = light
     part = now
     lookOut()
+    // The same meal comes round again tomorrow.
+    if (!meal()) cooked = eaten = null
     if (moved && (wants === 'routine' || wants === 'work')) follow()
   }
   let sky = {}
@@ -1050,7 +1060,7 @@ export function makeRoom(
     if (['loo', 'bathe', 'play', 'book', 'eat'].includes(mode)) return say(mode)
     if (resident.carrying) return say('cuddle')
     if (mode === 'sleep' || mode === 'nap') return say('sleep')
-    if (mode !== 'dance' && !place) resident.set('wave', now)
+    if (mode !== 'dance' && !place && !resident.serving) resident.set('wave', now)
     say('hello')
   }
   function photo() {
@@ -1136,6 +1146,8 @@ export function makeRoom(
       } else hush()
       sound()
       renderer.setAnimationLoop(on ? frame : null)
+      // It may have been half way through a door, and is now in the room beyond.
+      if (!on) still()
     },
     /**
      * What is outside: a `season` in place of the one it is, `south` for the other half of the
@@ -1175,13 +1187,17 @@ export function makeRoom(
       stage.pinUp(texts)
       still()
     },
-    /** Whether its assistant is doing something, which it does at the desk. */
-    setBusy(on) {
-      const first = !helps
-      helps = true
+    /**
+     * Whether its assistant is doing something, which it does at the desk. Null is for not knowing,
+     * and then it keeps office hours.
+     */
+    setBusy(next) {
+      if (gone) return
+      const changed = helps !== (next !== null)
+      helps = next !== null
+      const on = Boolean(next)
       if (on === busy) {
-        // Until now it was only keeping office hours.
-        if (first && wants === 'routine' && part !== 'bed') follow()
+        if (changed && wants === 'routine' && part !== 'bed') follow()
         return
       }
       busy = on
@@ -1191,10 +1207,11 @@ export function makeRoom(
     },
     /** Whether there is a note to hold up. It does not get out of bed for that. */
     setNote(on) {
-      if (on === noted) return
+      if (gone || on === noted) return
       noted = on
       if (wants !== 'routine' || busy) return
-      if (on ? part !== 'bed' : resident.mode === 'note') follow()
+      const showing = [resident.mode, resident.bound, errand?.mode].includes('note')
+      if (on ? part !== 'bed' : showing) follow()
     },
     /** Something good has happened. */
     cheer() {

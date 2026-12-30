@@ -255,12 +255,13 @@ export function makeProps() {
   const object = bunch(...Object.values(all))
   const middle = new THREE.Vector3()
   const spout = new THREE.Vector3()
+  const table = new THREE.Vector3()
   const soil = new THREE.Vector3()
   return {
     object,
     /**
-     * `inUse` is the names of those to show. `dish` is where the plate is on a table, if it is, how much is
-     * left, how far the fork is on its way up, and whether there is something on it.
+     * `inUse` is the names of those to show. `dish` is where the plate goes on a table, how far it is
+     * from the hands to there, how much is left, how far the fork is on its way up, and whether there is something on it.
      * `pour` is how far the can is tipped, and `hands` are points.
      */
     update(inUse, hands, { pour = 0, tip = 0, plant = null, dish = {} }, now, dt) {
@@ -278,9 +279,9 @@ export function makeProps() {
       // Seen from where it sits, it is tipped up, and turns with the hands.
       all.play.position.z += 0.02
       all.play.rotation.set(0.35, 0, Math.atan2(hands[1].y - hands[0].y, hands[1].x - hands[0].x))
-      const { on = null, left = 1, lift = 0, full = false } = dish
-      if (on) object.parent.worldToLocal(all.plate.position.set(...on))
-      else all.plate.position.y += 0.02
+      const { on = null, laid = 0, left = 1, lift = 0, full = false } = dish
+      all.plate.position.y += 0.02
+      if (on && laid) all.plate.position.lerp(object.parent.worldToLocal(table.set(...on)), laid)
       meal.food.visible = left > 0.03
       meal.food.scale.set(0.45 + left * 0.55, Math.max(0.01, left), 0.45 + left * 0.55)
       all.fork.rotation.x = 0.75 - lift * 3

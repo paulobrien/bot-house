@@ -73,6 +73,11 @@ test('it has the cat on its lap only where there is a cat and somewhere to sit',
   assert.equal(can(room({ is: 'armchair', at: [4, 0.6] }, { is: 'cat', at: [3, 3.5] })), true)
   assert.equal(can(room({ is: 'armchair', at: [4, 0.6] }, { is: 'dog', at: [3, 3.5] })), false)
   assert.equal(can(room({ is: 'cat', at: [3, 3.5] })), false)
+  const both = [
+    { is: 'dog', at: [2.4, 5] },
+    { is: 'cat', at: [3, 3.5] },
+  ]
+  assert.equal(can(room({ is: 'armchair', at: [4, 0.6] }, ...both)), true, 'whichever comes first')
 })
 
 test('the game is won once each time round, and never while it nearly crashes', () => {
@@ -117,4 +122,6 @@ test('it eats at a chair that faces a table and can be got to', () => {
   assert.equal(eat(table, { ...chair, at: [2.5, 1.2] }), undefined, 'too far away')
   const sides = [1.75, 3.25].map((x, i) => ({ is: 'drawers', id: `d${i}`, at: [x, 2], wide: 0.9 }))
   assert.equal(eat(table, chair, ...sides), undefined, 'shut in')
+  const behind = { ...chair, at: [2.5, 1.62], turn: 180 }
+  assert.equal(eat(table, chair, behind), undefined, 'another chair, with no name, behind it')
 })

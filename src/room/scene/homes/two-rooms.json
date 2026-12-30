@@ -7,30 +7,30 @@
       "walls": { "colour": "#a9bfae" },
       "floor": { "kind": "boards" },
       "things": [
-        { "is": "window", "wall": "back", "at": [3.25, 1.72] },
-        { "is": "cabinet", "at": [3.25, 0.34] },
+        { "is": "window", "wall": "back", "at": [2.05, 1.72] },
+        { "is": "cabinet", "at": [2.05, 0.34] },
         { "is": "record-player", "on": "cabinet", "at": [-0.5, 0.02] },
         { "is": "plant", "id": "small plant", "on": "cabinet", "at": [0.78, 0], "high": 0.49 },
         { "is": "vase", "on": "cabinet", "at": [0.36, 0.05] },
         { "is": "desk", "at": [0.44, 3.55], "turn": 90 },
         { "is": "noticeboard", "wall": "left", "at": [3.55, 1.98] },
         { "is": "bookcase", "at": [0.24, 1.25], "turn": 90 },
-        { "is": "armchair", "at": [5.05, 1.25], "turn": 20 },
-        { "is": "lamp", "at": [5.68, 0.38] },
-        { "is": "side-table", "at": [4.22, 1.08] },
-        { "is": "clock", "wall": "back", "at": [5.1, 2.3] },
+        { "is": "armchair", "at": [3.85, 1.05], "turn": 10 },
+        { "is": "lamp", "at": [4.45, 0.3] },
+        { "is": "side-table", "at": [3.02, 0.98] },
+        { "is": "clock", "wall": "back", "at": [3.85, 2.3] },
         { "is": "picture", "wall": "left", "at": [5.1, 1.95], "pattern": "sunset" },
         { "is": "rug", "at": [3.6, 3.95], "pattern": "rings" },
         { "is": "plant", "at": [0.62, 5.38], "high": 1.2 },
         { "is": "bed", "at": [5.46, 4.36] },
         { "is": "lights", "wall": "back", "at": [3, 2.94] },
         { "is": "cat", "at": [2.68, 4.62] },
-        { "is": "door", "wall": "back", "at": [1.2, 0], "to": "Kitchen" }
+        { "is": "door", "wall": "back", "at": [5.3, 0], "to": "Kitchen" }
       ]
     },
     {
       "name": "Kitchen",
-      "size": [5, 5],
+      "size": [5, 6],
       "walls": { "colour": "#d9c08f", "left": "#cfb27c" },
       "floor": { "kind": "tiles", "colour": "#e2d8c6" },
       "things": [
@@ -63,7 +63,7 @@
         { "is": "chair", "id": "other chair", "at": [4.05, 2.9], "turn": -90 },
         { "is": "pendant", "at": [3.3, 2.9] },
         { "is": "clock", "wall": "back", "at": [3.35, 2.2] },
-        { "is": "plant", "at": [4.55, 4.45], "high": 0.95, "colour": "#5f7f73" }
+        { "is": "plant", "at": [4.55, 5.45], "high": 0.95, "colour": "#5f7f73" }
       ]
     }
   ]

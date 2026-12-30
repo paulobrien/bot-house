@@ -122,7 +122,11 @@ export function readHome(file) {
       // Once for the two of them, from the lower one
       if (Math.abs(up) !== 1 && (up > 0 || (!up && rooms.indexOf(room) < rooms.indexOf(other))))
         bad(
-          `${room.name}: the stairs go to "${to}", which has to be one level up or down. If that is upstairs, give "${to}" "level": ${room.level + 1}.`,
+          `${room.name}: the stairs go to "${to}", which has to be one level up or down. ${
+            room.level < HOME_LIMITS.levels[1]
+              ? `If that is upstairs, give "${to}" "level": ${room.level + 1}.`
+              : `No room can be higher, so if that is upstairs, give "${room.name}" "level": ${room.level - 1}.`
+          }`,
         )
       // Going down is a hole in the floor with a rail round it.
       if (up < 0) Object.assign(thing, { down: true, size: [...thing.size.slice(0, 2), 0.8] })
@@ -671,6 +675,16 @@ function check(room, bad, note, full) {
           hits(jut, t) > (a.is === 'tv' ? 0.03 : 0.08)
         )
           say(`the ${a.id} on the wall and the ${t.id} are in the same place. Move one of them.`)
+      for (const [k, t] of small.entries())
+        if (
+          t.on !== a &&
+          shapes[k].some(
+            (o) => jut.low < o.high - 0.02 && jut.high > o.low + 0.02 && overlap(jut, o) > 0.08,
+          )
+        )
+          say(
+            `the ${t.id} on the ${t.on.id} goes through the ${a.id} on the wall. Move one of them, or make it lower.`,
+          )
     }
     for (const b of hung.slice(i + 1)) {
       if (a.wall !== b.wall || KINDS[a.is].loose || KINDS[b.is].loose) continue
@@ -712,6 +726,16 @@ function check(room, bad, note, full) {
   // Finding ways about is the slow part, and there is enough to put right first.
   if (full()) return
   const layout = layoutOf(room)
+  for (const { desk, x, z } of layout.chairs)
+    for (const t of floor)
+      if (t !== desk && hits({ is: 'stool', x, z, angle: 0, size: [0.42, 0.42] }, t) > 0.08)
+        say(
+          `the ${t.id} is where the chair of the ${desk.id} goes. ${
+            ['chair', 'stool'].includes(t.is)
+              ? 'A desk comes with its chair, so leave this one out, or move it.'
+              : 'Move it.'
+          }`,
+        )
   if (!layout.open) return say('there is nowhere to stand. Leave more of the floor clear.')
   for (const { to, before, thing } of layout.doors)
     if (!layout.reach(before))

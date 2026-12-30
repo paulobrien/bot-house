@@ -1,7 +1,7 @@
 const line = (v) =>
   JSON.stringify(v)
-    .replace(/,"/g, ', "')
-    .replace(/":/g, '": ')
+    // Texts are matched whole, so that nothing changes inside them.
+    .replace(/"(?:[^"\\]|\\.)*"(:?)|,(?=")/g, (it, colon) => (it === ',' || colon ? `${it} ` : it))
     .replace(/^\{/, '{ ')
     .replace(/\}$/, ' }')
 

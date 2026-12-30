@@ -127,7 +127,7 @@ function arrange(room) {
   const [w, d] = room.size
   const solid = room.things.filter((t) => !t.wall && !t.on && !isFlat(t) && !(t.low > 1.25))
   for (const t of room.things) {
-    if (!t.wall || !['made', 'cupboard'].includes(t.is) || t.size[1] < 0.15) continue
+    if (!t.wall || !['made', 'cupboard', 'shelf'].includes(t.is) || t.size[1] < 0.15) continue
     const jut = jutOf(t)
     if (jut.low < 1.25) solid.push(jut)
   }
@@ -216,7 +216,7 @@ function arrange(room) {
   const inWay = ([x, z], but) => {
     let [found, least] = [null, 0.6]
     for (const [k, edge] of edges.entries())
-      if (solid[k].id !== but?.id && edge(x, z) < least) [found, least] = [solid[k], edge(x, z)]
+      if (solid[k] !== but && edge(x, z) < least) [found, least] = [solid[k], edge(x, z)]
     return found
   }
   const reach = (point) => gapAt(...point) >= 0.13 && step(point) >= 0
@@ -320,14 +320,19 @@ function arrange(room) {
   const offer = (mode, thing, options) => {
     // Away from everything else, if there is somewhere.
     const roomy = ({ start }) =>
-      edges.every((edge, k) => solid[k].id === thing.id || edge(...start) >= GIRTH - 0.06)
+      edges.every((edge, k) => solid[k] === thing || edge(...start) >= GIRTH - 0.06)
     const can = options.filter((o) => reach(o.start))
     const use = can.find(roomy) ?? can[0]
     const { spare } = KINDS[thing.is]
     const now = uses.get(mode)
     if (!use) {
       if (!spare) blocked.push({ mode, thing, by: inWay(options[0].start, thing) })
-    } else if (!now || (KINDS[now.thing.is].spare && !spare))
+    } else if (
+      !now ||
+      (KINDS[now.thing.is].spare && !spare) ||
+      // Only a cat can be picked up as well.
+      (mode === 'stroke' && thing.is === 'cat' && now.thing.is !== 'cat')
+    )
       uses.set(mode, { mode, thing, ...use })
   }
   /** A chair that faces a table is one to eat at. It is pulled out, to leave room for a tummy. */
@@ -342,7 +347,7 @@ function arrange(room) {
     const pull = Math.max(0, SAT_UP - far)
     if (!table || SAT_UP - far < -0.12) return
     const back = front2(chair, -0.24 - pull)
-    if (!solid.every((t, k) => t.id === chair.id || edges[k](...back) > 0)) return
+    if (!solid.every((t, k) => t === chair || edges[k](...back) > 0)) return
     if (pull && (back[0] < -w / 2 || back[1] < -d / 2)) return
     const [first] = PLACES.eat.keys
     const [x, z] = front2(chair, far + 0.17)
