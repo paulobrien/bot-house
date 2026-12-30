@@ -1,4 +1,4 @@
-import { HABITS } from './habits.js'
+import { HABITS, SAME } from './habits.js'
 import { CHAIR, PLACES } from './places.js'
 import { HIGH, KINDS, isFlat } from './things.js'
 
@@ -425,6 +425,11 @@ function arrange(room) {
         ],
       }
     })
+  /** Where something is done, if it can be. */
+  const use = (mode) =>
+    mode === 'cuddle' && uses.get('stroke')?.thing.is !== 'cat'
+      ? undefined
+      : uses.get(SAME[mode] ?? mode)
   return {
     room,
     /** Whether there is any floor to stand on. */
@@ -433,6 +438,7 @@ function arrange(room) {
       return (found ??= findSpots())
     },
     uses,
+    use,
     blocked,
     /** Where the chair of each desk stands when nobody is using it. */
     chairs,
@@ -442,7 +448,7 @@ function arrange(room) {
     route,
     isClear,
     gapAt,
-    has: (mode) => uses.has(mode),
+    has: (mode) => use(mode) !== undefined,
   }
 }
 

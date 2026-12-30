@@ -10,6 +10,24 @@ const ball = (x, y, z) => new THREE.SphereGeometry(1, 28, 20).scale(x, y, z)
 const furry = (geometry, colour, length = 0.014) =>
   fur(geometry, { colour, length, shells: 12, fine: 170 })
 
+const LEAP = 0.6
+/** Lets something hop from where it lies into somebody's arms, and back again. */
+function hopper(root) {
+  let up = 0
+  let home = null
+  return (on, to, face, dt) => {
+    if (!on && !up) return
+    home ??= { at: root.position.clone(), face: root.rotation.y }
+    up = dt ? Math.min(1, Math.max(0, up + (on ? dt : -dt) / LEAP)) : on ? 1 : 0
+    const p = up * up * (3 - 2 * up)
+    root.position.lerpVectors(home.at, to, p)
+    root.position.y += Math.sin(up * Math.PI) * 0.16
+    const turn = Math.atan2(Math.sin(face - home.face), Math.cos(face - home.face))
+    root.rotation.y = home.face + turn * p
+    if (!up) home = null
+  }
+}
+
 /** A cat, curled up asleep. It looks up when someone touches it, and now and then by itself. */
 export function makeCat({ coat, pale } = {}) {
   coat ??= '#8f8780'
@@ -69,6 +87,8 @@ export function makeCat({ coat, pale } = {}) {
   let up = 0
   return {
     root,
+    /** Whether it is held, the point to hold it at, and which way whoever holds it faces. */
+    hold: hopper(root),
     wake: (now) => (until = now + AWAKE),
     get awake() {
       return up > 0.5

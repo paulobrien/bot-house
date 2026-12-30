@@ -65,11 +65,37 @@ const armchair = [
   { at: 1.74, ...ahead(0), tilt: -0.05, y: 0.36 },
   { at: 1.95, tilt: 0, tuck: 1 },
 ]
+/** From here on it is down in the armchair, and can do something else there without getting up. */
+const SAT = 1.95
+
+// There is no room to get in at the desk, so the chair faces the other way, then turns and rolls.
+const atDesk = [
+  { at: 0, x: CHAIR.x + 0.64, z: CHAIR.z, face: CHAIR.face },
+  { at: 0.45 },
+  { at: 0.7, squash: 0.9, lean: 0.14, back: 0.6 },
+  {
+    at: 1.1,
+    x: CHAIR.x + 0.08,
+    y: CHAIR.y + 0.01,
+    bend: 1.42,
+    squash: 0.93,
+    lean: 0.05,
+    back: 0,
+    up: 0.5,
+    arc: 0.15,
+  },
+  { at: 1.35, x: CHAIR.x, y: CHAIR.y, squash: 1.03, lean: 0, up: 0.1 },
+  { at: 1.6, squash: 1, up: 0, tuck: 1 },
+  { at: 2.7, face: -Math.PI / 2 },
+]
 
 export const PLACES = {
-  // `out` is where the character is standing again on the way out, and `slow` where it stops for a stretch.
-  work: line([...armchair, { at: 2.35, lap: 1 }], { out: 0.45 }),
-  nap: line([...armchair, { at: 2.6, tilt: 0.05 }], { out: 0.45 }),
+  // `out` is where the character is standing again on the way out, `slow` where it stops for a stretch, and
+  // `sat` how far back it goes to do something else in the same place.
+  work: line([...armchair, { at: 2.35, lap: 1 }], { out: 0.45, sat: SAT }),
+  nap: line([...armchair, { at: 2.6, tilt: 0.05 }], { out: 0.45, sat: SAT }),
+  book: line([...armchair, { at: 2.3 }], { out: 0.45, sat: SAT }),
+  cuddle: line([...armchair, { at: 2.3 }], { out: 0.45, sat: SAT }),
   loo: line([...armchair, { at: 2.3 }], { out: 0.45 }),
   // Measured from the middle of the bath: in over the side, then round to face the taps.
   bathe: line(
@@ -95,30 +121,9 @@ export const PLACES = {
     ],
     { out: 0.45 },
   ),
-  // There is no room to get in at the desk, so the chair faces the other way, then turns and rolls.
-  desk: line(
-    [
-      { at: 0, x: CHAIR.x + 0.64, z: CHAIR.z, face: CHAIR.face },
-      { at: 0.45 },
-      { at: 0.7, squash: 0.9, lean: 0.14, back: 0.6 },
-      {
-        at: 1.1,
-        x: CHAIR.x + 0.08,
-        y: CHAIR.y + 0.01,
-        bend: 1.42,
-        squash: 0.93,
-        lean: 0.05,
-        back: 0,
-        up: 0.5,
-        arc: 0.15,
-      },
-      { at: 1.35, x: CHAIR.x, y: CHAIR.y, squash: 1.03, lean: 0, up: 0.1 },
-      { at: 1.6, squash: 1, up: 0, tuck: 1 },
-      { at: 2.7, face: -Math.PI / 2 },
-      { at: 3.3, x: CHAIR.in },
-    ],
-    { out: 0.45 },
-  ),
+  desk: line([...atDesk, { at: 3.3, x: CHAIR.in }], { out: 0.45, sat: 2.7 }),
+  // Further from the desk, with room for a controller.
+  play: line([...atDesk, { at: 3.1, x: CHAIR.x - 0.12 }], { out: 0.45, sat: 2.7 }),
   sleep: line(
     [
       { at: 0, x: 1.6, z: 1.68, face: Math.PI / 2 },

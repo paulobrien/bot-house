@@ -28,6 +28,7 @@
         { "is": "record-player", "on": "table" },
         { "is": "armchair", "at": [4.2, 2.6], "turn": -70 },
         { "is": "plant", "at": [0.5, 4.0], "high": 1.1 },
+        { "is": "cat", "at": [2.2, 1.0], "colour": "#c98a4b", "second": "#fbf3e6" },
         { "is": "lamp", "at": [3.3, 0.4] }
       ]
     },
@@ -162,8 +163,7 @@
           "high": 0.8
         },
         { "is": "window", "wall": "left", "at": [1.7, 1.75], "wide": 1.3, "curtains": "#9d5f63" },
-        { "is": "wardrobe", "at": [0.6, 0.33], "wide": 0.65 },
-        { "is": "cat", "at": [3.7, 2.9], "colour": "#c98a4b", "second": "#fbf3e6" }
+        { "is": "wardrobe", "at": [0.6, 0.33], "wide": 0.65 }
       ]
     },
     {

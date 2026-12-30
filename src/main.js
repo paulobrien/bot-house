@@ -56,6 +56,9 @@ const SAYINGS = {
   cheer: ['Hooray!'],
   loo: ['A little privacy, please!'],
   bathe: ['Just a few more bubbles…'],
+  play: ['One more go!'],
+  book: ['Just one more chapter'],
+  cuddle: ['Shh, somebody is asleep'],
 }
 const clock = () => {
   const now = new Date()

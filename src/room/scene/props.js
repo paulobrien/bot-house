@@ -149,6 +149,37 @@ function spoon() {
   )
 }
 
+/** A controller for the game at the desk. */
+function controller() {
+  const shell = plain('#343a56', { roughness: 0.45 })
+  const dark = plain('#c9cede', { roughness: 0.5 })
+  const half = (side) => [
+    spot(new THREE.SphereGeometry(0.036, 20, 14).scale(1, 0.62, 1.5), shell, [
+      side * 0.062,
+      0,
+      -0.012,
+    ]),
+    spot(new THREE.CylinderGeometry(0.013, 0.01, 0.022, 16), dark, [side * 0.03, 0.026, -0.01]),
+  ]
+  const buttons = ['#ff4f9a', '#37c6c0', '#ffd27a', '#8d7bff'].map((colour, i) =>
+    spot(new THREE.SphereGeometry(0.0065, 10, 8), plain(colour), [
+      0.062 + Math.cos((i * PI) / 2) * 0.013,
+      0.023,
+      0.012 + Math.sin((i * PI) / 2) * 0.013,
+    ]),
+  )
+  const pad = bunch(
+    spot(box(0.12, 0.034, 0.066), shell, [0, 0.002, 0.008]),
+    spot(box(0.026, 0.006, 0.009), dark, [-0.062, 0.024, 0.012]),
+    spot(box(0.009, 0.006, 0.026), dark, [-0.062, 0.024, 0.012]),
+    ...half(-1),
+    ...half(1),
+    ...buttons,
+  )
+  pad.scale.setScalar(1.6)
+  return bunch(pad)
+}
+
 /** Things to carry, each put where the hands are. Only what is in use is shown. */
 export function makeProps() {
   const water = wateringCan()
@@ -159,6 +190,7 @@ export function makeProps() {
     note: note(),
     cook: spoon(),
     wash: brush(),
+    play: controller(),
   }
   const amounts = Object.fromEntries(Object.keys(all).map((name) => [name, 0]))
   const object = bunch(...Object.values(all))
@@ -174,11 +206,14 @@ export function makeProps() {
           ((name === inUse ? 1 : 0) - amounts[name]) * (1 - Math.exp(-dt * 9)))
         it.visible = amount > 0.03
         it.scale.setScalar(Math.max(0.01, amount))
-        if (name === 'read') it.position.copy(middle.lerpVectors(...hands, 0.5))
+        if (name === 'read' || name === 'play') it.position.copy(middle.lerpVectors(...hands, 0.5))
         else it.position.copy(hands[1])
       }
       all.read.position.y += 0.07
       all.read.position.z += 0.06
+      // Seen from where it sits, it is tipped up, and turns with the hands.
+      all.play.position.z += 0.02
+      all.play.rotation.set(0.35, 0, Math.atan2(hands[1].y - hands[0].y, hands[1].x - hands[0].x))
       all.sip.position.z += 0.085
       all.sip.position.y += 0.02
       all.sip.rotation.x = -tip

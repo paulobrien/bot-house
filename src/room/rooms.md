@@ -78,7 +78,7 @@ The first size is what you get if you give none. Those in brackets can be change
 - `table`: `"round": true`, with `wide` and no `deep`. `counter`: `"sink": true`. `window`: `"curtains"` is a colour, or `false` for none. `"blind"` is a colour, for a roller blind in place of curtains. Curtains need 0.45 m of wall at each side, so use a blind near a corner or a wardrobe.
 - `bed`, `bunk-bed`, `cot`: `sheets` is the colour of the sheet and pillows. `window`: `wood` is the colour of its frame.
 - `picture`, `mirror`, `door`: `wood` is the colour of the frame.
-- `cat`, `dog`: `colour` is the coat, and `second` the paws, chest or muzzle. `fireplace`: `"lit": false` for no fire.
+- `cat`, `dog`: `colour` is the coat, and `second` the paws, chest or muzzle. With a cat and an armchair or sofa in the same room, it sits with the cat on its lap. `fireplace`: `"lit": false` for no fire.
 - `tv`: with `"wall"` it hangs, and `at` is then measured as for a picture. Leave out `turn` and `on`.
 - A room can have up to 4 windows. The sun comes in through the wall with the largest one. Windows less than 1 m apart on one wall share a pair of curtains, in the colour of the largest. Use one `window` for panes in a single frame.
 

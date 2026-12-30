@@ -111,9 +111,9 @@ const ABOUT = {
   door: 'see below',
 }
 const DOES = {
-  desk: 'work here',
+  desk: 'work here, or play a game',
   work: 'work here',
-  nap: 'nap here',
+  nap: 'nap or read here',
   sleep: 'sleep here',
   read: 'read',
   water: 'water it, if it is 0.8 or higher',

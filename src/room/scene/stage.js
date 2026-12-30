@@ -5,6 +5,7 @@ import { EDGE, blanketAt } from './bed.js'
 import { POSTERS, RUGS } from './decor.js'
 import { makeOutside } from './outside.js'
 import * as P from './paint.js'
+import { makeGame } from './game.js'
 import { addFittings } from './fittings.js'
 import { makeCat, makeDog } from './pet.js'
 import { addMore } from './pieces.js'
@@ -618,6 +619,7 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
         turn: [Math.PI / 2, 0, 0.5],
       })
       moves.add(screen)
+      if (used) has.deskScreen = screen
       ;(has.screens ??= []).push(screen)
     },
     noticeboard(t, it) {
@@ -1280,6 +1282,25 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
       material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
   }
 
+  let game = null
+  let shown = 0
+  /** Has a game on the screen at the desk, or what is usually there. */
+  function play(on, t) {
+    const screen = has.deskScreen
+    if (!screen || (!on && !game)) return
+    if (on) {
+      game ??= makeGame()
+      // Smooth enough for a small screen, and much less work than every frame.
+      if (!shown || Math.abs(t - shown) > 1 / 16) game.show((shown = t))
+    }
+    screen.material.map = on ? game.map : has.screenArt
+    fromScreen.color.set(on ? '#ff9ab8' : '#cfe6df')
+    if (on) return
+    game.map.dispose()
+    game = null
+    shown = 0
+  }
+
   /** Puts words on the cards, and takes the rest down. Null is for a board that is only a picture. */
   function pinUp(texts) {
     for (const [i, card] of (has.cards ?? []).entries()) {
@@ -1307,6 +1328,7 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
     outside,
     curtains,
     pinUp,
+    play,
     seat,
     rest,
     confetti,

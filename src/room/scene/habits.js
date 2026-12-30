@@ -15,20 +15,43 @@ export const HABITS = {
   stroke: { x: 0.12, z: 1.22, face: -0.83, long: 5 },
   /** Hands, and then teeth, turned round to show how well it does them. */
   wash: { x: 0, z: 0, face: 0, turn: 0.75, long: 12 },
+  /** The cat, into its arms before they sit down together, and out of them again after. */
+  lift: { x: 0.12, z: 1.22, face: -0.83, long: 1.7 },
+  put: { x: 0.12, z: 1.22, face: -0.83, long: 1.4 },
   /** Holding up a note, for whoever is looking. */
   note: { x: 0.55, z: 0.95, face: 0.75, long: 25 },
 }
 /** Those that it does by itself, in a home that has what they need. */
 export const OWN_HABITS = ['water', 'read', 'sip', 'gaze', 'stroke', 'cook', 'wash', 'loo', 'bathe']
 
+/** What is done in the same place as something else: with a book or the cat in a chair, or a game at the desk. */
+export const SAME = { book: 'nap', cuddle: 'nap', play: 'desk', lift: 'stroke', put: 'stroke' }
+/**
+ * What it might sit down to when it has nothing to do. Typing is left out where the room is told what
+ * its assistant is doing, so that being at work there always means something.
+ */
+export const restsFor = (part, helps) => [
+  ...['play', 'book', 'cuddle', 'nap', 'walk'],
+  ...(helps ? [] : part === 'office' ? ['desk', 'desk'] : ['work', 'work']),
+]
+
 /** How long it stays sitting before it gets up for a while, in seconds. */
-export const STINTS = { desk: 150, work: 100, nap: 50, loo: 16, bathe: 40 }
+export const STINTS = {
+  desk: 150,
+  work: 100,
+  nap: 50,
+  book: 70,
+  cuddle: 60,
+  play: 96,
+  loo: 16,
+  bathe: 40,
+}
 
 const BED_HOURS = [22, 6]
 const OFFICE_HOURS = [9, 17]
 /**
  * What suits the time. `light` is `clock`, or the light that somebody chose, which then decides.
- * Office hours are at the desk, and the rest of the day is free.
+ * In office hours it works at the desk, and otherwise in a chair with a laptop.
  */
 export function partOfDay(hours, light = 'clock') {
   if (light !== 'clock') return { day: 'office', evening: 'free', night: 'bed' }[light]

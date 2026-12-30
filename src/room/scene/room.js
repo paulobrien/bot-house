@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { readCharacter } from './character.js'
 import jolly from './characters/jolly.json'
 import { thin } from './fur.js'
-import { OWN_HABITS, STINTS, partOfDay } from './habits.js'
+import { OWN_HABITS, SAME, STINTS, partOfDay, restsFor } from './habits.js'
 import { makeMusic } from './music.js'
 import { SEASON_NAMES, WEATHERS, seasonOf } from './outside.js'
 import { proofSheet } from './proof.js'
@@ -63,7 +63,7 @@ const TURN = 0.1
  *
  * - `clock` gives the time as `{ hours, minutes, month }`, with January as 1
  * - `bubble` is an element for what the character says, and `words` gives the text for `hello`,
- *   `work`, `sleep`, `busy`, `note`, `cheer`, `loo` or `bathe`
+ *   `work`, `sleep`, `busy`, `note`, `cheer`, `loo`, `bathe`, `play`, `book` or `cuddle`
  * - `view` is where it is seen from and whether the curtains are closed, as `viewed` gave it.
  *   `viewed` is called when that changes
  * - `pressed` is called with `record`, `board` or `note` when someone touches one. The room sees to
@@ -175,13 +175,16 @@ export function makeRoom(
   let noted = false
   let shownNote = false
   let rested = false
+  /** Whether it is told when its assistant is at work, so that typing can be kept for that. */
+  let helps = false
+  let sat = null
   let last = null
   const pick = (choices) => choices[Math.floor(Math.random() * choices.length)]
   /** Where it works: at the desk in office hours, and otherwise in the armchair with a laptop. */
   const workplace = () => (part === 'office' ? 'desk' : 'work')
   const INSTEAD = { desk: 'work', work: 'desk', sleep: 'nap', nap: 'work' }
   /** What it goes to another room for. */
-  const isElsewhere = (mode) => Boolean(INSTEAD[mode]) || OWN_HABITS.includes(mode)
+  const isElsewhere = (mode) => Boolean(INSTEAD[mode] || SAME[mode]) || OWN_HABITS.includes(mode)
   const isAnywhere = (mode) => rooms.some((r) => r.layout.has(mode))
   /** Something to do, now and then in another room. */
   const habit = () => {
@@ -190,6 +193,11 @@ export function makeRoom(
     const [near, all] = [from([here]), from(rooms)]
     return (last = pick(near.length && Math.random() < 0.5 ? near : all) ?? 'walk')
   }
+  /** Something to sit down to, or a stroll. Not the same twice running. */
+  const rest = () =>
+    (sat = pick(
+      restsFor(part, helps).filter((mode) => mode === 'walk' || (mode !== sat && isAnywhere(mode))),
+    ))
   /** What it is on its way to do in another room, and the room. */
   let errand = null
   /** Does something, going to another room for it if need be. */
@@ -287,6 +295,8 @@ export function makeRoom(
     stage.drawBlanket({ edge: EDGE.made, body: 0, legs: 0 }, 0)
     if (stage.has.cup) stage.has.cup.visible = true
     stage.rest()
+    stage.play(false, now)
+    for (const { pet } of stage.has.pets ?? []) pet.hold?.(false, tip, 0, 0)
     stage.confetti.clear()
     for (const puff of stage.has.steam ?? []) puff.visible = false
     for (const run of stage.has.run ?? []) run(now, { bathing: 0, washing: false })
@@ -329,7 +339,7 @@ export function makeRoom(
   /** Where the picture leans in to, at a door, and how much. */
   const focus = new THREE.Vector3()
   let push = 0
-  /** What to do next when left alone: work, small things about the room, and sleep at night. */
+  /** What to do next when left alone: small things about the room, sitting down to something, and sleep at night. */
   const next = () => {
     if (wants !== 'routine') return wants === 'work' ? workplace() : wants
     if (busy) return 'desk'
@@ -337,9 +347,7 @@ export function makeRoom(
     if (shownNote) return 'note'
     if (part === 'bed') return 'sleep'
     rested = !rested
-    if (rested) return habit()
-    if (part === 'office') return 'desk'
-    return pick(['work', 'work', 'walk', 'nap', habit()])
+    return rested ? habit() : rest()
   }
   const routine = () => {
     if (errand) head(errand.there, errand.mode)
@@ -616,13 +624,14 @@ export function makeRoom(
     }
     push += ((resident.mode === 'leave' ? 1 : 0) - push) * (dt ? 1 - Math.exp(-dt * 2.2) : 1)
     const soon = dt ? 1 - Math.exp(-dt * 2.6) : 1
-    const atDesk = resident.place === 'desk'
+    const atDesk = ['desk', 'play'].includes(resident.place)
     stage.light(time, soon, {
       lamp,
       // It turns the lamp down for bed.
       dim: resident.place === 'sleep' ? 1 - 0.8 * resident.seat : resident.mode === 'nap' ? 0.6 : 1,
       power: atDesk || part === 'office' ? 1 : 0,
     })
+    stage.play(resident.place === 'play' && resident.seat > 0.85, t)
     stage.curtains(closed, dt ? 1 - Math.exp(-dt * 3) : 1)
     stage.seat?.put(resident.chair)
     // Its mug is on the table until it is picked up.
@@ -631,7 +640,12 @@ export function makeRoom(
     spin *= Math.exp(-dt * 0.8)
     const { globe, pets = [], record, armOf, steam } = stage.has
     if (globe) globe.rotation.y += spin * dt
+    const cat = pets.find(({ is, stroked }) => stroked && is === 'cat')
+    cat?.pet.hold(resident.carrying, resident.arms(tip), resident.root.rotation.y, dt)
     for (const { pet, stroked } of pets) {
+      // It looks up when it is picked up, and now and then while it is stroked.
+      const fuss = resident.mode === 'cuddle' && Math.sin(t * 0.45) > 0.4
+      if (stroked && (resident.mode === 'lift' || fuss)) pet.wake(t)
       if (stroked && resident.mode === 'stroke' && t - resident.since > 1) pet.wake(t)
       const { x, z } = pet.root.position
       const near = Math.hypot(x - resident.root.position.x, z - resident.root.position.z) < 1.1
@@ -759,7 +773,8 @@ export function makeRoom(
     if (wants !== 'routine') return wants === 'work' ? workplace() : wants
     if (busy) return 'desk'
     if (part === 'bed') return 'sleep'
-    return noted ? 'note' : workplace()
+    if (noted) return 'note'
+    return helps ? rest() : workplace()
   }
   /** Is at once where it should be, for a room that is still. */
   function settleIn(mode) {
@@ -947,6 +962,7 @@ export function makeRoom(
       return found
     }
     for (const { name, box } of stage.things) {
+      if (name === 'cat' && resident.carrying) continue
       if (!ray.ray.intersectBox(box, tip)) continue
       const far = tip.distanceTo(ray.ray.origin)
       if (far < nearest) [found, nearest] = [name, far]
@@ -1008,7 +1024,8 @@ export function makeRoom(
     if (mode === 'note') return pressed?.('note')
     if (mode === 'desk') return say(busy ? 'busy' : 'work')
     if (mode === 'work') return say('work')
-    if (mode === 'loo' || mode === 'bathe') return say(mode)
+    if (['loo', 'bathe', 'play', 'book'].includes(mode)) return say(mode)
+    if (resident.carrying) return say('cuddle')
     if (mode === 'sleep' || mode === 'nap') return say('sleep')
     if (mode !== 'dance' && !place) resident.set('wave', now)
     say('hello')
@@ -1137,7 +1154,13 @@ export function makeRoom(
     },
     /** Whether its assistant is doing something, which it does at the desk. */
     setBusy(on) {
-      if (on === busy) return
+      const first = !helps
+      helps = true
+      if (on === busy) {
+        // Until now it was only keeping office hours.
+        if (first && wants === 'routine' && part !== 'bed') follow()
+        return
+      }
       busy = on
       if (wants !== 'routine') return
       follow()
