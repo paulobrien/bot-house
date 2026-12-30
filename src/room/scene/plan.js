@@ -10,6 +10,8 @@ const KEEP = 0.27
 const STEP = 0.1
 /** Walks keep this far away where they can. */
 const WIDE = 0.45
+/** A banister comes up to its chest, where it is widest, so it goes round one this far away if it can. */
+const GIRTH = 0.42
 
 /** Turns a point the way that three.js turns things about the upright. */
 export const turnBy = ([x, z], a) => [
@@ -224,9 +226,23 @@ function arrange(room) {
     }
     return true
   }
+  const rails = solid.flatMap((t, k) => (t.is === 'stairs' ? [edges[k]] : []))
+  const railGap = ([x, z]) => Math.min(GIRTH, ...rails.map((edge) => edge(x, z)))
+  /** Whether a straight walk is clear, and goes no nearer to a banister than its ends do. */
+  const isOpen = (a, b) => {
+    if (!isClear(a, b)) return false
+    if (!rails.length) return true
+    const least = Math.min(railGap(a), railGap(b)) - 0.01
+    const many = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05)
+    for (let i = 1; i < many; i++) {
+      const p = i / many
+      if (railGap([a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p]) < least) return false
+    }
+    return true
+  }
   /** The way round what is there, as the points to walk to. */
   function route(from, to) {
-    if (isClear(from, to)) return [to]
+    if (isOpen(from, to)) return [to]
     const [a, b] = [step(from, 9), step(to, 9)]
     if (a < 0 || b < 0) return [to]
     const far = new Float64Array(area.length).fill(Infinity)
@@ -245,7 +261,9 @@ function arrange(room) {
         const [p, q] = [at(i), at(n)]
         // Keeping well away is worth a slightly longer walk.
         const cost =
-          far[i] + Math.hypot(p[0] - q[0], p[1] - q[1]) * (1 + Math.max(0, WIDE - gaps[n]))
+          far[i] +
+          Math.hypot(p[0] - q[0], p[1] - q[1]) *
+            (1 + Math.max(0, WIDE - gaps[n]) + 20 * (GIRTH - railGap(q)))
         if (cost < far[n] - 1e-9) {
           far[n] = cost
           before[n] = i
@@ -259,7 +277,7 @@ function arrange(room) {
     let here = from
     while (steps.length) {
       let k = steps.length - 1
-      while (k > 0 && !isClear(here, steps[k])) k--
+      while (k > 0 && !isOpen(here, steps[k])) k--
       here = steps[k]
       way.push(here)
       steps.splice(0, k + 1)
@@ -398,7 +416,7 @@ function arrange(room) {
       const [foot, far] = [t.size[1] / 2, t.size[1] * 0.5]
       return {
         ...way,
-        before: front2(t, foot + 0.4),
+        before: front2(t, foot + 0.45),
         through: [
           [...front2(t, foot + 0.05), 0],
           [...front2(t, foot - far), (t.down ? -0.5 : 0.5) * HIGH],

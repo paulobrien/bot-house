@@ -7,7 +7,7 @@ import { HABITS, PLANT } from '../src/room/scene/habits.js'
 import { HOME_FORMAT, HOME_LIMITS, readHome, usualHome } from '../src/room/scene/home.js'
 import { roomDirections } from '../src/room/directions.js'
 import { writeHome } from '../src/room/scene/write.js'
-import { floorPlan, layoutOf } from '../src/room/scene/plan.js'
+import { floorPlan, layoutOf, turnBy } from '../src/room/scene/plan.js'
 import { KINDS, PAPERS, hasColour, hasWood } from '../src/room/scene/things.js'
 import { houseOf } from '../src/room/scene/house.js'
 
@@ -480,6 +480,46 @@ test('it can walk between any two places without going through the furniture', (
           assert.deepEqual(from, b)
         }
     }
+})
+
+test('it goes round the end of a banister, and not through it', () => {
+  let many = 0
+  for (const [name, file] of files)
+    for (const room of readHome(file).home.rooms) {
+      const { spots, uses, doors, route } = layoutOf(room)
+      const places = [
+        ...spots.map(({ x, z }) => [x, z]),
+        ...[...uses.values()].map(({ start }) => start),
+      ]
+      for (const { thing, before } of doors) {
+        if (thing.is !== 'stairs') continue
+        const rail = ([x, z]) => {
+          const [across, along] = turnBy([x - thing.x, z - thing.z], -thing.angle)
+          const [w, d] = thing.size
+          return Math.hypot(
+            Math.max(0, Math.abs(across) - w / 2),
+            Math.max(0, Math.abs(along) - d / 2),
+          )
+        }
+        for (const place of places)
+          for (const [a, b] of [
+            [place, before],
+            [before, place],
+          ]) {
+            let from = a
+            for (const to of route(a, b)) {
+              for (let p = 0; p <= 1; p += 0.05) {
+                const at = [0, 1].map((k) => from[k] + (to[k] - from[k]) * p)
+                // Jolly is 0.36 from the middle to the side.
+                assert.ok(rail(at) > 0.36, `${name}, ${room.name}: ${rail(at)} at ${at}`)
+              }
+              from = to
+            }
+            many++
+          }
+      }
+    }
+  assert.ok(many > 10)
 })
 
 test('the watering can is over the pot, and nobody stands in it', () => {
