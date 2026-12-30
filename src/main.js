@@ -59,6 +59,7 @@ const SAYINGS = {
   play: ['One more go!'],
   book: ['Just one more chapter'],
   cuddle: ['Shh, somebody is asleep'],
+  eat: ['Would you like some?'],
 }
 const clock = () => {
   const now = new Date()

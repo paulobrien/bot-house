@@ -14,6 +14,7 @@ export type Saying =
   | 'bathe'
   | 'play'
   | 'book'
+  | 'eat'
   | 'cuddle'
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'snow' | 'fog' | 'storm'

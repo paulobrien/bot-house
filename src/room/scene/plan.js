@@ -102,8 +102,8 @@ export function layoutOf(room) {
 }
 
 /** Moves poses from where something was in the first room to where it is in this one. */
-export function frameOf(thing, { flip = false, shift = 0 } = {}) {
-  const [hx, hz, turn] = KINDS[thing.is].home
+export function frameOf(thing, { flip = false, shift = 0, home = KINDS[thing.is].home } = {}) {
+  const [hx, hz, turn] = home
   const from = turn * RAD
   const by = thing.angle
   const [sx, sz] = turnBy([shift, 0], by)
@@ -119,6 +119,9 @@ export function frameOf(thing, { flip = false, shift = 0 } = {}) {
     flip,
   }
 }
+
+/** How far the middle of a chair is from the edge of its table when somebody sits there. */
+const SAT_UP = 0.52
 
 function arrange(room) {
   const [w, d] = room.size
@@ -327,6 +330,37 @@ function arrange(room) {
     } else if (!now || (KINDS[now.thing.is].spare && !spare))
       uses.set(mode, { mode, thing, ...use })
   }
+  /** A chair that faces a table is one to eat at. It is pulled out, to leave room for a tummy. */
+  function sitUp(chair) {
+    const isTable = (t) => t.is === 'table' && t.size[2] > 0.5
+    let far = 0.05
+    let table = null
+    for (; far < 0.75 && !table; far += 0.01) {
+      const point = front2(chair, far)
+      table = solid.find((t, k) => isTable(t) && edges[k](...point) < 0.005)
+    }
+    const pull = Math.max(0, SAT_UP - far)
+    if (!table || SAT_UP - far < -0.12) return
+    const back = front2(chair, -0.24 - pull)
+    if (!solid.every((t, k) => t.id === chair.id || edges[k](...back) > 0)) return
+    if (pull && (back[0] < -w / 2 || back[1] < -d / 2)) return
+    const [first] = PLACES.eat.keys
+    const [x, z] = front2(chair, far + 0.17)
+    offer(
+      'eat',
+      chair,
+      [false, true].map((flip) => {
+        const frame = frameOf(chair, { flip, home: [0, 0, 0] })
+        const point = (px, pz) => frame.point(px, pz - pull)
+        return {
+          frame: { ...frame, point, drop: 0 },
+          start: point(first.x, first.z),
+          pull,
+          plate: [x, table.size[2], z],
+        }
+      }),
+    )
+  }
   for (const t of room.things) {
     for (const mode of KINDS[t.is].uses ?? []) {
       if (PLACES[mode]) {
@@ -400,6 +434,7 @@ function arrange(room) {
         }
       }
     }
+    if (t.is === 'chair') sitUp(t)
     if (t.is === 'window') {
       const options = [1.15, 0.95, 0.75, 1.4, 1.7].map((far) => ({
         start: front2(t, far),

@@ -42,9 +42,21 @@ export const STINTS = {
   nap: 50,
   book: 70,
   cuddle: 60,
+  eat: 44,
   play: 96,
   loo: 16,
   bathe: 40,
+}
+
+const MEALS = { breakfast: [7, 9], lunch: [12, 14], dinner: [18, 20] }
+/**
+ * Which meal it is time for, or null. In a light that somebody chose there is one every three hours, as
+ * nobody can tell the time by it.
+ */
+export function mealAt(hours, light = 'clock') {
+  if (light !== 'clock') return light === 'night' ? null : `meal ${Math.floor(hours / 3)}`
+  const found = Object.entries(MEALS).find(([, [from, to]]) => hours >= from && hours < to)
+  return found?.[0] ?? null
 }
 
 const BED_HOURS = [22, 6]

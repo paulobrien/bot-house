@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DECOR, POSTERS, RUGS, WALLS } from '../src/room/scene/decor.js'
 import { gameAt } from '../src/room/scene/game.js'
-import { HABITS, OWN_HABITS, SAME, partOfDay, restsFor } from '../src/room/scene/habits.js'
+import { HABITS, OWN_HABITS, SAME, mealAt, partOfDay, restsFor } from '../src/room/scene/habits.js'
 import { readHome, usualHome } from '../src/room/scene/home.js'
 import { PLACES, poseAt } from '../src/room/scene/places.js'
 import { layoutOf } from '../src/room/scene/plan.js'
@@ -79,4 +79,42 @@ test('the game is won once each time round, and never while it nearly crashes', 
   const all = Array.from({ length: 480 }, (_, i) => gameAt(i / 20))
   assert.ok(all.some(({ won }) => won) && all.some(({ close }) => close))
   assert.ok(all.every(({ won, close, steer }) => !(won && close) && Math.abs(steer) <= 1))
+})
+
+test('there are three meals a day, and one every three hours when the light does not change', () => {
+  const day = Array.from({ length: 24 }, (_, hours) => mealAt(hours))
+  assert.deepEqual([...new Set(day)], [null, 'breakfast', 'lunch', 'dinner'])
+  assert.deepEqual(
+    [7, 12, 18].map((hours) => day[hours]),
+    ['breakfast', 'lunch', 'dinner'],
+  )
+  assert.ok(day.every((meal, hours) => !meal || partOfDay(hours) !== 'bed'))
+  assert.equal(mealAt(12, 'night'), null)
+  assert.equal(new Set(Array.from({ length: 24 }, (_, hours) => mealAt(hours, 'day'))).size, 8)
+})
+
+test('it eats at a chair that faces a table and can be got to', () => {
+  const eat = (...things) =>
+    layoutOf(
+      readHome({
+        format: 'botdeck-home/1',
+        rooms: [
+          { name: 'A', size: [5, 5], things: [{ is: 'armchair', at: [0.7, 0.6] }, ...things] },
+        ],
+      }).home.rooms[0],
+    ).use('eat')
+  const table = { is: 'table', at: [2.5, 2.8], wide: 1 }
+  const chair = { is: 'chair', at: [2.5, 2.1] }
+  const use = eat(table, chair)
+  assert.equal(use.thing.is, 'chair')
+  assert.ok(use.pull > 0 && use.pull < 0.4)
+  // The plate is on the table, near the edge.
+  assert.ok(Math.abs(use.plate[1] - 0.62) < 1e-9)
+  assert.ok(use.plate[2] > -0.1 && use.plate[2] < 0.3)
+  assert.equal(eat(chair), undefined, 'no table')
+  assert.equal(eat({ ...table, high: 0.36 }, chair), undefined, 'a low table')
+  assert.equal(eat(table, { ...chair, turn: 180 }), undefined, 'facing away')
+  assert.equal(eat(table, { ...chair, at: [2.5, 1.2] }), undefined, 'too far away')
+  const sides = [1.75, 3.25].map((x, i) => ({ is: 'drawers', id: `d${i}`, at: [x, 2], wide: 0.9 }))
+  assert.equal(eat(table, chair, ...sides), undefined, 'shut in')
 })

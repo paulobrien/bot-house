@@ -12,7 +12,7 @@ A small 3D room in your browser, with a character living in it who works, wander
 
 - **A character with a day of its own:** it sleeps from ten until six, and potters about the rest of the time. It waters the plant, has a drink, looks out of the window, reads in the armchair, fetches the cat to sit on its lap, nods off, or plays a driving game at the desk. From nine to five it also does some work there, and before and after that on a laptop. You can also ask it to work, sleep or dance.
 - **Characters from your assistant:** copy a prompt, send it to your assistant, and open the file it gives you.
-- **Your own rooms:** from one to three photos, your assistant can make a likeness of a room, or make one up. A home can have up to eight rooms, upstairs and down, with doors and stairs between them. The character walks from one to another, cooks if there is a kitchen, and has a bath if there is a bathroom. What it does on the toilet is blurred out.
+- **Your own rooms:** from one to three photos, your assistant can make a likeness of a room, or make one up. A home can have up to eight rooms, upstairs and down, with doors and stairs between them. The character walks from one to another, cooks breakfast, lunch and dinner if there is a cooker, eats them at the table, and has a bath if there is a bathroom. What it does on the toilet is blurred out.
 - **The whole house at once:** look into every room together, like a doll's house with the front open.
 - **Help to get it right:** the room checks each file, says in plain words what to fix, and saves a sheet of pictures for the assistant to compare with the original.
 - **Light that follows your clock,** or stays at day, evening or night.

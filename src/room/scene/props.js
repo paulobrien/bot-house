@@ -149,6 +149,62 @@ function spoon() {
   )
 }
 
+/** Dinner, which goes down as it is eaten. */
+function plate() {
+  const china = plain('#f7f4ec', { roughness: 0.3 })
+  const food = bunch()
+  const ball = (r, colour, at, scale = [1, 1, 1]) =>
+    food.add(spot(new THREE.SphereGeometry(r, 16, 12).scale(...scale), plain(colour), at))
+  ball(0.045, '#f3dc9a', [-0.035, 0.012, -0.02], [1, 0.75, 1])
+  ball(0.04, '#a8583a', [0.035, 0.012, -0.025], [1.1, 0.6, 0.8])
+  for (let i = 0; i < 13; i++) {
+    const [a, far] = [i * 2.4, 0.007 * Math.sqrt(i) * 1.35]
+    ball(0.0095, '#6da544', [
+      -0.01 + Math.cos(a) * far * 1.6,
+      0.013 + (i < 4 ? 0.008 : 0),
+      0.038 + Math.sin(a) * far,
+    ])
+  }
+  for (const [x, z] of [
+    [0.05, 0.025],
+    [0.062, 0.012],
+    [0.043, 0.04],
+  ])
+    ball(0.012, '#ee8a35', [x, 0.013, z], [1.3, 0.7, 1])
+  const object = bunch(
+    spot(
+      turned(
+        [
+          [0, 0],
+          [0.07, 0],
+          [0.115, 0.016],
+          [0.112, 0.021],
+          [0.07, 0.008],
+          [0, 0.008],
+        ],
+        { loose: true },
+      ),
+      china,
+    ),
+    food,
+  )
+  object.scale.setScalar(1.25)
+  return { object: bunch(object), food }
+}
+
+function fork() {
+  const steel = plain('#cfd3d6', { roughness: 0.25, metalness: 0.4 })
+  const bite = spot(new THREE.SphereGeometry(0.014, 12, 10), plain('#f3dc9a'), [0, 0.008, 0.118])
+  const object = bunch(
+    spot(new THREE.CylinderGeometry(0.006, 0.007, 0.13, 10), steel, [0, 0, 0.01], [PI / 2, 0, 0]),
+    spot(box(0.03, 0.005, 0.02), steel, [0, 0, 0.082]),
+    ...[-0.012, 0, 0.012].map((x) => spot(box(0.005, 0.005, 0.036), steel, [x, 0, 0.108])),
+    bite,
+  )
+  object.scale.setScalar(1.25)
+  return { object: bunch(object), bite }
+}
+
 /** A controller for the game at the desk. */
 function controller() {
   const shell = plain('#343a56', { roughness: 0.45 })
@@ -183,6 +239,7 @@ function controller() {
 /** Things to carry, each put where the hands are. Only what is in use is shown. */
 export function makeProps() {
   const water = wateringCan()
+  const [meal, cutlery] = [plate(), fork()]
   const all = {
     water: water.object,
     read: openBook(),
@@ -191,6 +248,8 @@ export function makeProps() {
     cook: spoon(),
     wash: brush(),
     play: controller(),
+    plate: meal.object,
+    fork: cutlery.object,
   }
   const amounts = Object.fromEntries(Object.keys(all).map((name) => [name, 0]))
   const object = bunch(...Object.values(all))
@@ -199,14 +258,19 @@ export function makeProps() {
   const soil = new THREE.Vector3()
   return {
     object,
-    /** `inUse` is the name of one or null, `pour` is how far the can is tipped, and `hands` are points. */
-    update(inUse, hands, { pour = 0, tip = 0, plant = null }, now, dt) {
+    /**
+     * `inUse` is the names of those to show. `dish` is where the plate is on a table, if it is, how much is
+     * left, how far the fork is on its way up, and whether there is something on it.
+     * `pour` is how far the can is tipped, and `hands` are points.
+     */
+    update(inUse, hands, { pour = 0, tip = 0, plant = null, dish = {} }, now, dt) {
       for (const [name, it] of Object.entries(all)) {
         const amount = (amounts[name] +=
-          ((name === inUse ? 1 : 0) - amounts[name]) * (1 - Math.exp(-dt * 9)))
+          ((inUse.includes(name) ? 1 : 0) - amounts[name]) * (1 - Math.exp(-dt * 9)))
         it.visible = amount > 0.03
         it.scale.setScalar(Math.max(0.01, amount))
-        if (name === 'read' || name === 'play') it.position.copy(middle.lerpVectors(...hands, 0.5))
+        if (['read', 'play', 'plate'].includes(name))
+          it.position.copy(middle.lerpVectors(...hands, 0.5))
         else it.position.copy(hands[1])
       }
       all.read.position.y += 0.07
@@ -214,6 +278,13 @@ export function makeProps() {
       // Seen from where it sits, it is tipped up, and turns with the hands.
       all.play.position.z += 0.02
       all.play.rotation.set(0.35, 0, Math.atan2(hands[1].y - hands[0].y, hands[1].x - hands[0].x))
+      const { on = null, left = 1, lift = 0, full = false } = dish
+      if (on) object.parent.worldToLocal(all.plate.position.set(...on))
+      else all.plate.position.y += 0.02
+      meal.food.visible = left > 0.03
+      meal.food.scale.set(0.45 + left * 0.55, Math.max(0.01, left), 0.45 + left * 0.55)
+      all.fork.rotation.x = 0.75 - lift * 3
+      cutlery.bite.visible = full
       all.sip.position.z += 0.085
       all.sip.position.y += 0.02
       all.sip.rotation.x = -tip

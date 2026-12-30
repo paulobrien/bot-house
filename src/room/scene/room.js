@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { readCharacter } from './character.js'
 import jolly from './characters/jolly.json'
 import { thin } from './fur.js'
-import { OWN_HABITS, SAME, STINTS, partOfDay, restsFor } from './habits.js'
+import { OWN_HABITS, SAME, STINTS, mealAt, partOfDay, restsFor } from './habits.js'
 import { makeMusic } from './music.js'
 import { SEASON_NAMES, WEATHERS, seasonOf } from './outside.js'
 import { proofSheet } from './proof.js'
@@ -63,7 +63,7 @@ const TURN = 0.1
  *
  * - `clock` gives the time as `{ hours, minutes, month }`, with January as 1
  * - `bubble` is an element for what the character says, and `words` gives the text for `hello`,
- *   `work`, `sleep`, `busy`, `note`, `cheer`, `loo`, `bathe`, `play`, `book` or `cuddle`
+ *   `work`, `sleep`, `busy`, `note`, `cheer`, `loo`, `bathe`, `play`, `book`, `eat` or `cuddle`
  * - `view` is where it is seen from and whether the curtains are closed, as `viewed` gave it.
  *   `viewed` is called when that changes
  * - `pressed` is called with `record`, `board` or `note` when someone touches one. The room sees to
@@ -184,12 +184,28 @@ export function makeRoom(
   const workplace = () => (part === 'office' ? 'desk' : 'work')
   const INSTEAD = { desk: 'work', work: 'desk', sleep: 'nap', nap: 'work' }
   /** What it goes to another room for. */
-  const isElsewhere = (mode) => Boolean(INSTEAD[mode] || SAME[mode]) || OWN_HABITS.includes(mode)
+  const isElsewhere = (mode) =>
+    Boolean(INSTEAD[mode] || SAME[mode] || mode === 'eat') || OWN_HABITS.includes(mode)
   const isAnywhere = (mode) => rooms.some((r) => r.layout.has(mode))
-  /** Something to do, now and then in another room. */
+  /** The meal that it is time for, and the last ones that it cooked and had. */
+  const meal = () => mealAt(clock().hours, choice)
+  let cooked = null
+  let eaten = null
+  /** What to do about a meal: cook it, and then eat it at a table. Null once it has. */
+  const hungry = () => {
+    const now = meal()
+    if (!now || eaten === now) return null
+    if (cooked !== now && isAnywhere('cook')) return 'cook'
+    return isAnywhere('eat') ? 'eat' : null
+  }
+  /** Something to do, now and then in another room. If it can eat, it cooks only for a meal. */
   const habit = () => {
+    const cooks = !isAnywhere('eat')
     const from = (list) =>
-      OWN_HABITS.filter((name) => name !== last && list.some((r) => r.layout.has(name)))
+      OWN_HABITS.filter(
+        (name) =>
+          name !== last && (name !== 'cook' || cooks) && list.some((r) => r.layout.has(name)),
+      )
     const [near, all] = [from([here]), from(rooms)]
     return (last = pick(near.length && Math.random() < 0.5 ? near : all) ?? 'walk')
   }
@@ -203,6 +219,7 @@ export function makeRoom(
   /** Does something, going to another room for it if need be. */
   function go(mode) {
     const elsewhere = isElsewhere(mode)
+    if (mode === 'eat') resident.serve()
     if (elsewhere) {
       while (!isAnywhere(mode) && INSTEAD[mode]) {
         const next = INSTEAD[mode]
@@ -296,6 +313,7 @@ export function makeRoom(
     if (stage.has.cup) stage.has.cup.visible = true
     stage.rest()
     stage.play(false, now)
+    stage.pull(0)
     for (const { pet } of stage.has.pets ?? []) pet.hold?.(false, tip, 0, 0)
     stage.confetti.clear()
     for (const puff of stage.has.steam ?? []) puff.visible = false
@@ -346,6 +364,8 @@ export function makeRoom(
     shownNote = noted && !shownNote
     if (shownNote) return 'note'
     if (part === 'bed') return 'sleep'
+    const food = hungry()
+    if (food) return food
     rested = !rested
     return rested ? habit() : rest()
   }
@@ -595,6 +615,8 @@ export function makeRoom(
       const { mode } = resident
       const stint = STINTS[mode]
       const over = stint && t - resident.since > stint
+      if (mode === 'cook' && t - resident.since > 15) cooked = meal()
+      if (over && mode === 'eat') eaten = meal()
       // Hands are washed, whoever asked.
       if (over && mode === 'loo') go(isAnywhere('wash') ? 'wash' : settle())
       else if (over && mode === 'bathe' && (wants !== 'routine' || busy)) go(settle())
@@ -634,6 +656,7 @@ export function makeRoom(
     stage.play(resident.place === 'play' && resident.seat > 0.85, t)
     stage.curtains(closed, dt ? 1 - Math.exp(-dt * 3) : 1)
     stage.seat?.put(resident.chair)
+    stage.pull(resident.pulled)
     // Its mug is on the table until it is picked up.
     const sipping = resident.mode === 'sip' ? t - resident.since : 0
     if (stage.has.cup) stage.has.cup.visible = !(sipping > 1.3 && sipping < 9.7)
@@ -1024,7 +1047,7 @@ export function makeRoom(
     if (mode === 'note') return pressed?.('note')
     if (mode === 'desk') return say(busy ? 'busy' : 'work')
     if (mode === 'work') return say('work')
-    if (['loo', 'bathe', 'play', 'book'].includes(mode)) return say(mode)
+    if (['loo', 'bathe', 'play', 'book', 'eat'].includes(mode)) return say(mode)
     if (resident.carrying) return say('cuddle')
     if (mode === 'sleep' || mode === 'nap') return say('sleep')
     if (mode !== 'dance' && !place) resident.set('wave', now)

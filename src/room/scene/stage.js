@@ -1013,8 +1013,16 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
   }
   addMore(make, kit)
   addFittings(make, kit)
-  for (const t of room.things)
-    if (t.is !== 'window') make[t.is](t, ['cat', 'dog'].includes(t.is) ? null : put(t))
+  const eating = layoutOf(room).uses.get('eat')
+  for (const t of room.things) {
+    if (t.is === 'window') continue
+    const object = ['cat', 'dog'].includes(t.is) ? null : put(t)
+    make[t.is](t, object)
+    if (t !== eating?.thing) continue
+    const by = facing(t).multiplyScalar(-eating.pull)
+    has.diner = { object, from: object.position.clone(), by }
+    object.traverse((m) => moves.add(m))
+  }
 
   let lain = ''
   function drawBlanket({ edge, body, legs, high, shift = 0 }, t) {
@@ -1282,6 +1290,13 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
       material.color.setScalar((0.72 + now.screen * 0.2) * (0.05 + 0.95 * now.power))
   }
 
+  /** Pulls the chair at the table out, from 0 to 1. */
+  function pull(amount) {
+    if (!has.diner) return
+    const { object, from, by } = has.diner
+    object.position.copy(from).addScaledVector(by, amount)
+  }
+
   let game = null
   let shown = 0
   /** Has a game on the screen at the desk, or what is usually there. */
@@ -1329,6 +1344,7 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
     curtains,
     pinUp,
     play,
+    pull,
     seat,
     rest,
     confetti,

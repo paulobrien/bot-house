@@ -97,6 +97,29 @@ export const PLACES = {
   book: line([...armchair, { at: 2.3 }], { out: 0.45, sat: SAT }),
   cuddle: line([...armchair, { at: 2.3 }], { out: 0.45, sat: SAT }),
   loo: line([...armchair, { at: 2.3 }], { out: 0.45 }),
+  // Measured from the middle of a chair at a table: onto it from one side, as the table is in the way.
+  eat: line(
+    [
+      { at: 0, x: 0.6, z: 0.14 },
+      { at: 0.55 },
+      { at: 0.8, squash: 0.9, tilt: -0.08, back: 0.4 },
+      {
+        at: 1.25,
+        x: 0.02,
+        y: 0.25,
+        bend: 1.42,
+        squash: 0.93,
+        tilt: 0.05,
+        back: 0,
+        up: 0.6,
+        arc: 0.2,
+      },
+      { at: 1.5, x: 0, squash: 1.03, tilt: -0.04, up: 0.1 },
+      { at: 1.75, squash: 1, tilt: 0, up: 0, y: 0.24 },
+      { at: 2, tuck: 1 },
+    ],
+    { out: 0.5 },
+  ),
   // Measured from the middle of the bath: in over the side, then round to face the taps.
   bathe: line(
     [
