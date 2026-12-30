@@ -1,7 +1,15 @@
+/** It would take too long, or too much memory, to work this out. The message says what to change. */
+export class TooSlow extends Error {}
+
 /** Finds where a level line meets a shape, for laying clothes, eyes and buttons on it. */
 export class Surface {
-  /** `work.left` is how many triangles can still be looked at, if there is a limit. */
-  constructor(geometries, { step = 0.005, work = { left: Infinity } } = {}) {
+  /**
+   * `work.left` is how many triangles can still be looked at, if there is a limit, and `work.rows`
+   * how many times one can still be listed. A large triangle is listed at hundreds of heights.
+   */
+  constructor(geometries, { step = 0.005, work = {} } = {}) {
+    work.left ??= Infinity
+    work.rows ??= Infinity
     this.step = step
     this.work = work
     /** Which triangles are at each height, and then their corners, once a height has been asked for. */
@@ -18,6 +26,9 @@ export class Surface {
           for (let c = 0; c < 3; c++) all.push(p[(index ? index[i + k] : i + k) * 3 + c])
         const low = Math.floor(Math.min(all[at + 1], all[at + 4], all[at + 7]) / step)
         const high = Math.floor(Math.max(all[at + 1], all[at + 4], all[at + 7]) / step)
+        work.rows -= high - low + 1
+        if (work.rows < 0)
+          throw new TooSlow('It is too slow to draw. Use fewer points in tall or wide shapes.')
         for (let r = low; r <= high; r++) (this.rows.get(r) ?? this.rows.set(r, []).get(r)).push(at)
       }
     }
@@ -44,7 +55,7 @@ export class Surface {
     const t = this.row(y)
     this.work.left -= t.length / 9
     if (this.work.left < 0)
-      throw new Error('It is too slow to draw. Lay fewer clothes on top of each other.')
+      throw new TooSlow('It is too slow to draw. Lay fewer clothes on top of each other.')
     // Nothing is made in here, because a character with many clothes asks millions of times.
     for (let i = 0; i < t.length; i += 9) {
       let count = 0

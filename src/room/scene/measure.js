@@ -1,6 +1,6 @@
 import { readCharacter } from './character.js'
-import { shapeCharacter } from './shaping.js'
-import { Surface } from './surface.js'
+import { MOST_ROWS, shapeCharacter } from './shaping.js'
+import { Surface, TooSlow } from './surface.js'
 
 const r2 = (n) => Math.round(n * 100) / 100 || 0
 const at3 = (v) => `[${v.map(r2).join(', ')}]`
@@ -63,6 +63,14 @@ function apart(a, b) {
  * being used; warnings are things that will probably look wrong.
  */
 export function check(raw) {
+  try {
+    return measure(raw)
+  } catch (error) {
+    if (!(error instanceof TooSlow)) throw error
+    return { character: null, problems: [`file: ${error.message}`], warnings: [], report: [] }
+  }
+}
+function measure(raw) {
   const { character: c, problems } = readCharacter(raw)
   const warnings = []
   const nothing = { character: null, problems, warnings, report: [] }
@@ -78,8 +86,10 @@ export function check(raw) {
     problems.push(
       `face.on: "${c.face.on}" cannot have a face. Name the head, or the body if there is no head.`,
     )
-  if (!c.parts.some((p) => p.on === 'body'))
-    problems.push('parts: Nothing is on "body". Every character needs a body.')
+  if (!c.parts.some((p) => p.on === 'body' && !lights.has(p.name)))
+    problems.push(
+      'parts: Nothing is on "body", apart from any lights. Every character needs a solid body.',
+    )
   if (problems.length) return nothing
   let shaped
   try {
@@ -93,6 +103,7 @@ export function check(raw) {
   if (problems.length) return nothing
 
   const always = c.parts.length
+  const work = { rows: MOST_ROWS }
   const things = made
     .filter((m) => !m.trim)
     .map((m) => {
@@ -159,7 +170,7 @@ export function check(raw) {
   function inside(a, b) {
     if (!['ball', 'turned', 'sweep', 'box', 'puff'].includes(b.shape) || a.few.length === 0)
       return false
-    b.surface ??= new Surface([b.geometry])
+    b.surface ??= new Surface([b.geometry], { work })
     return a.few.some((p, i) => i % 20 === 0 && b.surface.inside(...p))
   }
   const main = find(own.findIndex((m) => m.joint === 'body'))
@@ -190,7 +201,7 @@ export function check(raw) {
         o.joint === m.joint &&
         ['ball', 'turned'].includes(o.shape) &&
         o.when.length === 6 &&
-        ((o.surface ??= new Surface([o.geometry])),
+        ((o.surface ??= new Surface([o.geometry], { work })),
         every(m.few, 50).every((p) => o.surface.inside(...p))),
     )
     if (hider)
@@ -263,6 +274,8 @@ export function check(raw) {
     ['rightLeg', c.joints.hip],
   ]) {
     const limb = own.filter((m) => m.joint === joint)
+    // It may have none, or only lights.
+    if (limb.length === 0) continue
     const [bottom, top] = [
       Math.min(...limb.map((m) => m.min[1])),
       Math.max(...limb.map((m) => m.max[1])),
@@ -315,20 +328,21 @@ export function check(raw) {
       (n) => (Math.min(...held.map((m) => m.min[n])) + Math.max(...held.map((m) => m.max[n]))) / 2,
     )
     const back = Math.min(...held.map((m) => m.min[2]))
-    const chest = surface(c.parts.find((p) => p.on === 'body').name).front(0, mid[1]) ?? 0.2
+    const chest =
+      surface(c.parts.find((p) => p.on === 'body' && !lights.has(p.name)).name).front(0, mid[1]) ??
+      0.2
     if (back < chest - 0.03)
       warnings.push(
         `part "${held[0].name}": It goes into the body, which reaches ${r2(chest)} forward at that height. Move it forward by ${r2(chest - back)}.`,
       )
-    const reach =
-      c.joints.shoulder[1] -
-      Math.min(...own.filter((m) => m.joint === 'rightArm').map((m) => m.min[1]))
+    const arm = own.filter((m) => m.joint === 'rightArm')
+    const reach = c.joints.shoulder[1] - Math.min(...arm.map((m) => m.min[1]))
     const hand = [
       c.joints.shoulder[0],
       c.joints.shoulder[1] - reach * Math.cos(0.98),
       reach * Math.sin(0.98),
     ]
-    if (Math.abs(mid[1] - hand[1]) > 0.2 || Math.abs(mid[2] - hand[2]) > 0.25)
+    if (arm.length && (Math.abs(mid[1] - hand[1]) > 0.2 || Math.abs(mid[2] - hand[2]) > 0.25))
       warnings.push(
         `part "${held[0].name}": The hands meet at about ${at3([0, hand[1], hand[2]])}, but the middle of what is held is ${at3(mid)}.`,
       )
@@ -345,7 +359,7 @@ export function check(raw) {
   const tone = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   const alike = (a, b) => Math.hypot(...tone(a).map((v, i) => v - tone(b)[i])) < 24
   for (const p of c.parts) {
-    if (!p.snap) continue
+    if (!p.snap || lights.has(p.name)) continue
     const behind = c.materials[c.parts.find((o) => o.name === p.snap).material].colour
     if (p.edge && !alike(c.materials[p.edge.material].colour, behind)) continue
     if (alike(c.materials[p.material].colour, behind))
