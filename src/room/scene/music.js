@@ -121,6 +121,8 @@ export function makeMusic() {
   const music = {
     /** `now` is in seconds, by the clock that `beat` is asked with. */
     start(loud, now) {
+      // The tune that is playing goes on, however often it is asked for.
+      if (from !== null && Boolean(loud) === (timer !== undefined)) return
       music.stop()
       from = now
       if (!loud) return

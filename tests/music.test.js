@@ -70,3 +70,18 @@ test('music stops one room at a time, and rests when no room can be heard', () =
   a.stop()
   mock.timers.reset()
 })
+
+test('asking again for the music that is playing does not start it again', () => {
+  const music = makeMusic()
+  music.start(true, 0)
+  audio.currentTime += 5
+  const before = music.beat(5)
+  assert.ok(before > 1)
+  music.start(true, 5)
+  assert.equal(music.beat(5), before)
+  music.stop()
+  music.start(false, 10)
+  music.start(false, 15)
+  assert.ok(music.beat(15) > 1, 'a silent dance lost its place')
+  music.stop()
+})

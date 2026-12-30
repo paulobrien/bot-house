@@ -178,3 +178,65 @@ test('names from a file are shown without control characters', () => {
   // eslint-disable-next-line no-control-regex
   assert.doesNotMatch(problems.join(), /[\u0000-\u001f\u007f-\u009f]/)
 })
+
+test('lights can be on anything, and are not taken for a body or an arm', () => {
+  const lights = { name: 'glow', shape: 'sparkles', material: '#ffcc00', size: 0.1, count: 20 }
+  const file = JSON.parse(read(FILES.fox))
+  file.parts.push({ ...lights, on: 'body', at: [0, 0.6, 0], snap: 'body' })
+  assert.deepEqual(check(file).problems, [])
+
+  const armless = JSON.parse(read(FILES.fox))
+  armless.parts = armless.parts.filter((p) => !p.on.endsWith('Arm'))
+  armless.parts.push({ ...lights, on: 'rightArm', at: [0.3, 0.5, 0] })
+  const { problems, warnings } = check(armless)
+  assert.doesNotMatch([...problems, ...warnings].join(), /Infinity|NaN/)
+
+  const ghost = JSON.parse(read(FILES.jolly))
+  ghost.parts.push({ ...lights, on: 'body', at: [0, 0.6, 0] })
+  for (const p of ghost.parts) if (p.on === 'body' && p.name !== 'glow') p.on = 'head'
+  assert.match(check(ghost).problems.join(), /apart from any lights/)
+})
+
+/** Every triangle of this reaches from its top to its bottom, and across half of it. */
+const zigzag = (points) => ({
+  on: 'body',
+  shape: 'turned',
+  corners: true,
+  deep: 2,
+  outline: Array.from({ length: points }, (_, i) => (i % 2 ? [2, 2] : [0, -1.2])),
+})
+
+test('a small file with huge shapes is drawn, or refused, without holding up the page', async () => {
+  const { shapeCharacter } = await import('../src/room/scene/shaping.js')
+  const shape = (finish, points, count = 1) => {
+    const file = JSON.parse(read(FILES.fox))
+    for (const m of Object.values(file.materials))
+      if (finish === 'cloth' && ['fur', 'plush'].includes(m.finish)) {
+        m.finish = 'cloth'
+        delete m.length
+      }
+    file.materials.huge = { finish: 'cloth', colour: '#446688' }
+    for (let i = 0; i < count; i++)
+      file.parts.push({ name: `huge ${i}`, material: 'huge', ...zigzag(points) })
+    const { character: c, problems } = character.readCharacter(file)
+    assert.deepEqual(problems, [])
+    const began = performance.now()
+    let message = ''
+    try {
+      shapeCharacter(c)
+    } catch (error) {
+      message = error.message
+    }
+    return { took: performance.now() - began, message }
+  }
+  for (const [finish, points, count] of [
+    ['cloth', 6],
+    ['cloth', 60, 4],
+    ['fur', 6],
+    ['fur', 60, 4],
+  ]) {
+    const { took, message } = shape(finish, points, count)
+    if (message) assert.match(message, /^It is too slow to draw\. Use fewer/)
+    assert.ok(took < 5000, `${finish} with ${points} points took ${Math.round(took)} ms`)
+  }
+})

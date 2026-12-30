@@ -417,8 +417,14 @@ export function makeRoom(
   function size() {
     const { clientWidth: w, clientHeight: h } = holder
     if (!w || !h) return false
-    renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].ratio))
-    renderer.setSize(w, h, false)
+    const ratio = Math.min(devicePixelRatio, LEVELS[level].ratio)
+    // Setting it clears the picture and makes room for a new one, even for the size it is already.
+    if (
+      renderer.getPixelRatio() !== ratio ||
+      canvas.width !== Math.floor(w * ratio) ||
+      canvas.height !== Math.floor(h * ratio)
+    )
+      renderer.setDrawingBufferSize(w, h, ratio)
     camera.aspect = w / h
     const seen = Math.tan((camera.fov * Math.PI) / 360) * 2
     if (whole) reach = farFromHouse(camera) * nearHouse
@@ -792,15 +798,16 @@ export function makeRoom(
   let sky = {}
   let seenOutside = { season: 'winter', weather: null }
   let pinned = null
-  /** What the window shows: the season, and the weather if it is known. */
+  /** What the window shows: the season, and the weather if it is known. Returns whether it changed. */
   function lookOut() {
     const { month = new Date().getMonth() + 1 } = clock()
-    stage.outside.set(
-      (seenOutside = {
-        season: SEASON_NAMES.includes(sky.season) ? sky.season : seasonOf(month, sky.south),
-        weather: WEATHERS.includes(sky.weather) ? sky.weather : null,
-      }),
-    )
+    const before = seenOutside
+    seenOutside = {
+      season: SEASON_NAMES.includes(sky.season) ? sky.season : seasonOf(month, sky.south),
+      weather: WEATHERS.includes(sky.weather) ? sky.weather : null,
+    }
+    stage.outside.set(seenOutside)
+    return seenOutside.season !== before.season || seenOutside.weather !== before.weather
   }
   let minutes
 
@@ -844,16 +851,20 @@ export function makeRoom(
         near = 1
         return showWhole(false)
       }
-      nearHouse = within(nearHouse * amount, LEAST_HOUSE, 1.15, 1)
+      const next = within(nearHouse * amount, LEAST_HOUSE, 1.15, 1)
+      if (next === nearHouse) return
+      nearHouse = next
       size()
       return still()
     }
     // All the way out, and then more, is the whole house.
     if (amount > 1 && near === FURTHEST) return showWhole(true)
-    near = within(near * amount, NEAREST, FURTHEST, 1)
+    const next = within(near * amount, NEAREST, FURTHEST, 1)
+    if (next === near) return
+    near = next
     size()
     still()
-    tell()
+    tellSoon()
   }
   const fingers = new Map()
   const spread = () => {
@@ -898,9 +909,10 @@ export function makeRoom(
       asked.up = front.up - controls.getPolarAngle()
       near = nearHouse = 1
       size()
-    } else if (zoom && (key === '+' || key === '=')) zoomBy(1 / 1.1)
-    else if (zoom && key === '-') zoomBy(1.1)
-    else return
+    } else if (zoom && ['+', '=', '-'].includes(key)) {
+      event.preventDefault()
+      return zoomBy(key === '-' ? 1.1 : 1 / 1.1)
+    } else return
     event.preventDefault()
     still()
     tellSoon()
@@ -1091,8 +1103,7 @@ export function makeRoom(
      */
     setOutside(next) {
       sky = next ?? {}
-      lookOut()
-      still()
+      if (lookOut()) still()
     },
     /** The names of the rooms, and which is showing. */
     rooms: () => ({ names: rooms.map((r) => r.name), here: here.name }),
@@ -1119,6 +1130,7 @@ export function makeRoom(
     photo,
     /** Puts these on the noticeboard. Null is for one with nothing to read. */
     pinUp(texts) {
+      if (JSON.stringify(texts) === JSON.stringify(pinned)) return
       pinned = texts
       stage.pinUp(texts)
       still()
@@ -1179,8 +1191,9 @@ export function makeRoom(
       sound()
     },
     closeUp(on) {
-      if (on && !close) showWhole(false)
-      close = on
+      if (Boolean(on) === close) return
+      if (on) showWhole(false)
+      close = Boolean(on)
       size()
       still()
     },

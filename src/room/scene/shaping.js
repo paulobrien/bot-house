@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LIMITS, MODES, otherSide } from './character.js'
 import { sheet, sweep, tube, turned } from './shapes.js'
-import { Surface } from './surface.js'
+import { Surface, TooSlow } from './surface.js'
 
 const RAD = Math.PI / 180
 const TAU = Math.PI * 2
@@ -13,6 +13,10 @@ const FARTHEST = 5
 const MOST_TESTS = 50_000_000
 /** How many triangles are looked at to lay things on others. Characters with many clothes need about 1 million. */
 const MOST_MEASURES = 100_000_000
+/** How many times a triangle is listed at a height, to lay things on it. See `Surface`. */
+export const MOST_ROWS = 20_000_000
+/** How many small boxes of space are looked in for clothes. */
+const MOST_CELLS = 100_000_000
 const steps = (size, per, least, most) => Math.round(Math.min(most, Math.max(least, size * per)))
 export const shellsFor = ({ finish, length }) =>
   ['fur', 'plush'].includes(finish) ? Math.min(24, Math.max(6, Math.round(length * 1100))) : 1
@@ -44,7 +48,7 @@ export function shapeCharacter(c) {
   const { joints } = c
   const byName = new Map(c.parts.map((p) => [p.name, p]))
   const surfaces = new Map()
-  const work = { left: MOST_MEASURES }
+  const work = { left: MOST_MEASURES, rows: MOST_ROWS }
   const surface = (name) => {
     if (!surfaces.has(name))
       surfaces.set(
@@ -699,10 +703,28 @@ function cover(made, materials, order) {
       ['cloth', 'smooth', 'shiny'].includes(materials[m.material]?.finish) &&
       ['wrap', 'turned', 'sweep', 'ball', 'box'].includes(m.shape),
   )
+  const furry = made.filter((m) => isFur(materials[m.material] ?? {}) && m.shape !== 'sparkles')
   const CELL = 0.05
-  const key = (x, y, z) => (x + 64) * 16384 + (y + 64) * 128 + (z + 64)
+  // Room for everything within FARTHEST of the middle, and one more on each side.
+  const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512)
+  /** Where there is fur on each joint, as the first and last cells across, up and forwards. */
+  const reaches = new Map()
+  for (const { joint, geometry } of furry) {
+    geometry.computeBoundingBox()
+    const [min, max] = [geometry.boundingBox.min.toArray(), geometry.boundingBox.max.toArray()]
+    const now = [0, 1, 2].map((c) => [Math.floor(min[c] / CELL) - 1, Math.floor(max[c] / CELL) + 1])
+    const before = reaches.get(joint) ?? now
+    reaches.set(
+      joint,
+      now.map(([a, b], c) => [Math.min(a, before[c][0]), Math.max(b, before[c][1])]),
+    )
+  }
+  let cells = 0
   const grids = new Map()
   for (const { name, joint, geometry } of clothes) {
+    // Clothes with no fur near them have nothing to hide.
+    const fur = reaches.get(joint)
+    if (!fur) continue
     const place = order.indexOf(name)
     const grid = grids.get(joint) ?? grids.set(joint, new Map()).get(joint)
     const [p, index] = [geometry.attributes.position.array, geometry.index.array]
@@ -714,9 +736,12 @@ function cover(made, materials, order) {
       ])
       t.push(place)
       const range = [0, 1, 2].map((c) => [
-        Math.floor(Math.min(t[c], t[c + 3], t[c + 6]) / CELL),
-        Math.floor(Math.max(t[c], t[c + 3], t[c + 6]) / CELL),
+        Math.max(fur[c][0], Math.floor(Math.min(t[c], t[c + 3], t[c + 6]) / CELL)),
+        Math.min(fur[c][1], Math.floor(Math.max(t[c], t[c + 3], t[c + 6]) / CELL)),
       ])
+      cells += range.reduce((all, [low, high]) => all * Math.max(0, high - low + 1), 1)
+      if (cells > MOST_CELLS)
+        throw new TooSlow('It is too slow to draw. Use fewer points in large clothes over fur.')
       for (let x = range[0][0]; x <= range[0][1]; x++)
         for (let y = range[1][0]; y <= range[1][1]; y++)
           for (let z = range[2][0]; z <= range[2][1]; z++) {
@@ -751,8 +776,7 @@ function cover(made, materials, order) {
     return (bx * qx + by * qy + bz * qz) / det
   }
   let tests = 0
-  for (const m of made) {
-    if (!isFur(materials[m.material] ?? {}) || m.shape === 'sparkles') continue
+  for (const m of furry) {
     const [p, n] = [m.geometry.attributes.position.array, m.geometry.attributes.normal.array]
     const hide = new Float32Array((p.length / 3) * 2)
     const grid = grids.get(m.joint)
@@ -772,7 +796,7 @@ function cover(made, materials, order) {
               const near = grid.get(key(cell[0] + x, cell[1] + y, cell[2] + z)) ?? []
               tests += near.length
               if (tests > MOST_TESTS)
-                throw new Error('It is too slow to draw. Use fewer clothes over furry parts.')
+                throw new TooSlow('It is too slow to draw. Use fewer clothes over furry parts.')
               for (const t of near) {
                 const s = cross(o, d, t)
                 if (s === null) continue
