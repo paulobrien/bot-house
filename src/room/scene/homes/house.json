@@ -16,7 +16,7 @@
         { "is": "window", "wall": "left", "at": [2.4, 1.7], "wide": 1.8, "curtains": "#c96f4a" },
         { "is": "radiator", "wall": "left", "at": [2.4, 0.42], "wide": 1.2, "high": 0.5 },
         { "is": "rug", "at": [2.6, 2.2], "wide": 2.4, "pattern": "rings" },
-        { "is": "sofa", "at": [0.8, 2.6], "turn": 90, "colour": "#c96f4a" },
+        { "is": "sofa", "at": [0.8, 2.45], "turn": 90, "colour": "#c96f4a" },
         {
           "is": "table",
           "at": [2.6, 2.5],
@@ -27,7 +27,7 @@
         },
         { "is": "record-player", "on": "table" },
         { "is": "armchair", "at": [4.2, 2.6], "turn": -70 },
-        { "is": "plant", "at": [0.57, 3.95], "high": 1.1 },
+        { "is": "plant", "at": [0.5, 4.0], "high": 1.1 },
         { "is": "lamp", "at": [3.3, 0.4] }
       ]
     },

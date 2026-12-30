@@ -10,7 +10,7 @@ const KEEP = 0.27
 const STEP = 0.1
 /** Walks keep this far away where they can. */
 const WIDE = 0.45
-/** A banister comes up to its chest, where it is widest, so it goes round one this far away if it can. */
+/** The middle of somebody as wide as Jolly has to keep this far away not to brush against things. */
 const GIRTH = 0.42
 
 /** Turns a point the way that three.js turns things about the upright. */
@@ -226,17 +226,15 @@ function arrange(room) {
     }
     return true
   }
-  const rails = solid.flatMap((t, k) => (t.is === 'stairs' ? [edges[k]] : []))
-  const railGap = ([x, z]) => Math.min(GIRTH, ...rails.map((edge) => edge(x, z)))
-  /** Whether a straight walk is clear, and goes no nearer to a banister than its ends do. */
+  const girthAt = ([x, z]) => Math.min(GIRTH, gapAt(x, z))
+  /** Whether a straight walk is clear, and goes about as far from things as its ends are. */
   const isOpen = (a, b) => {
     if (!isClear(a, b)) return false
-    if (!rails.length) return true
-    const least = Math.min(railGap(a), railGap(b)) - 0.01
+    const least = Math.min(girthAt(a), girthAt(b)) - 0.01
     const many = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05)
     for (let i = 1; i < many; i++) {
       const p = i / many
-      if (railGap([a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p]) < least) return false
+      if (girthAt([a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p]) < least) return false
     }
     return true
   }
@@ -263,7 +261,7 @@ function arrange(room) {
         const cost =
           far[i] +
           Math.hypot(p[0] - q[0], p[1] - q[1]) *
-            (1 + Math.max(0, WIDE - gaps[n]) + 20 * (GIRTH - railGap(q)))
+            (1 + Math.max(0, WIDE - gaps[n]) + 20 * Math.max(0, GIRTH - gaps[n]))
         if (cost < far[n] - 1e-9) {
           far[n] = cost
           before[n] = i
@@ -317,7 +315,11 @@ function arrange(room) {
     return [t.x + x, t.z + z]
   }
   const offer = (mode, thing, options) => {
-    const use = options.find((o) => reach(o.start))
+    // Away from everything else, if there is somewhere.
+    const roomy = ({ start }) =>
+      edges.every((edge, k) => solid[k].id === thing.id || edge(...start) >= GIRTH - 0.06)
+    const can = options.filter((o) => reach(o.start))
+    const use = can.find(roomy) ?? can[0]
     const { spare } = KINDS[thing.is]
     const now = uses.get(mode)
     if (!use) {

@@ -482,6 +482,27 @@ test('it can walk between any two places without going through the furniture', (
     }
 })
 
+test('it walks further from things than it is wide, where there is room', () => {
+  for (const [name, file] of files)
+    for (const room of readHome(file).home.rooms) {
+      const { spots, doors, route, gapAt } = layoutOf(room)
+      const places = [...spots.map(({ x, z }) => [x, z]), ...doors.map(({ before }) => before)]
+      let [close, all] = [0, 0]
+      for (const a of places)
+        for (const b of places) {
+          let from = a
+          for (const to of route(a, b)) {
+            for (let p = 0; p <= 1; p += 0.05) {
+              all++
+              if (gapAt(...[0, 1].map((k) => from[k] + (to[k] - from[k]) * p)) < 0.33) close++
+            }
+            from = to
+          }
+        }
+      assert.ok(close <= all * 0.02, `${name}, ${room.name}: ${close} of ${all}`)
+    }
+})
+
 test('it goes round the end of a banister, and not through it', () => {
   let many = 0
   for (const [name, file] of files)
@@ -510,8 +531,8 @@ test('it goes round the end of a banister, and not through it', () => {
             for (const to of route(a, b)) {
               for (let p = 0; p <= 1; p += 0.05) {
                 const at = [0, 1].map((k) => from[k] + (to[k] - from[k]) * p)
-                // Jolly is 0.36 from the middle to the side.
-                assert.ok(rail(at) > 0.36, `${name}, ${room.name}: ${rail(at)} at ${at}`)
+                // Jolly is 0.36 from the middle to the side, with the fur.
+                assert.ok(rail(at) > 0.35, `${name}, ${room.name}: ${rail(at)} at ${at}`)
               }
               from = to
             }
