@@ -373,19 +373,36 @@ export function addMore(make, o) {
           it,
         )
       add(block(wide + 0.1, 0.07, 0.24, 0.012), frame, [0, high - 1 + 0.02, -0.08], it)
-      // It slides into the wall, so it is never in anybody's way. An open doorway has none.
+      // The sill, as neither floor goes under the wall
+      add(block(wide, 0.04, 0.24, 0.008), oak, [0, -1.014, -0.1], it)
+      // It is hung on the far side of the wall and swings away, so it is never in anybody's way. An
+      // open doorway has none.
       const leaf = new THREE.Group()
+      leaf.position.set(-wide / 2 + 0.02, 0, -0.155)
       if (!t.open) it.add(leaf)
       const panel = paintOf(t, mat({ color: '#c98a5a', roughness: 0.6 }))
-      add(block(wide - 0.03, high - 0.02, 0.05, 0.01), panel, [0, 0, -0.09], leaf)
+      const across = wide / 2 - 0.02
+      add(block(wide - 0.05, high - 0.02, 0.045, 0.01), panel, [across, 0, 0], leaf)
       for (const [y, h] of [
         [-0.48, 0.78],
         [0.45, 0.88],
       ])
-        add(block(wide - 0.3, h, 0.014, 0.012), panel, [0, y, -0.062], leaf)
-      add(new THREE.SphereGeometry(0.03, 18, 12), brass, [0.35, -0.12, -0.045], leaf)
+        for (const s of [-1, 1])
+          add(block(wide - 0.3, h, 0.014, 0.012), panel, [across, y, s * 0.025], leaf)
+      for (const s of [-1, 1]) {
+        const knob = [across + 0.35, -0.12, s * 0.05]
+        add(new THREE.SphereGeometry(0.03, 18, 12), brass, knob, leaf)
+      }
+      for (const y of [-0.7, 0.7]) add(rod(0.014, 0.1), brass, [-0.004, y, -0.022], leaf)
       leaf.traverse((m) => moves.add(m))
-      // A bit of passage beyond it
+      // The sun does not shine in from another room, or on a door that is open.
+      const dim = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+      moves.add(add(new THREE.BoxGeometry(1.4, high + 0.3, 1.1), dim, [0, 0, -0.75], it))
+      // A bit of passage beyond it, for when the next room is not drawn
       const [long, back] = [0.62, -0.18]
       // Seen only through the door, as the end of a wall may not hide it
       const seen = { stencilWrite: true, stencilRef: 8, stencilFunc: THREE.EqualStencilFunc }
@@ -418,10 +435,11 @@ export function addMore(make, o) {
       ;(has.doors ??= []).push({
         thing: t,
         passage,
+        place: it,
         open: 0,
-        slide(amount) {
+        swing(amount) {
           this.open = amount
-          leaf.position.x = -amount * (wide - 0.05)
+          leaf.rotation.y = amount * 1.7
         },
       })
       if (t.to) touch(`door:${t.to}`, it, 0)

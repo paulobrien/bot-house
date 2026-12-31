@@ -86,6 +86,8 @@ test('reaches what is in the room with the keyboard', async ({ page }) => {
 })
 
 test('turns and zooms the room with the keyboard, and keeps it', async ({ page }) => {
+  // Every press draws the room again, which takes seconds without a graphics card.
+  test.slow()
   const view = () => page.evaluate(() => JSON.parse(localStorage.getItem('muse-room'))?.view)
   const room = page.getByRole('application')
   await expect(page.getByText('Arrow keys turn the room.')).toBeHidden()
@@ -198,6 +200,8 @@ test('has it walk through the door to another room', async ({ page }) => {
 })
 
 test('shows the whole house, keeps that, and goes back in to a room', async ({ page }) => {
+  // Every press draws all of the rooms again, which takes seconds without a graphics card.
+  test.slow()
   const whole = page.getByRole('button', { name: 'Whole house' })
   await expect(whole).toBeHidden()
   const panel = await openRooms(page)
@@ -292,3 +296,36 @@ for (const [name, hour] of [
     await expect(page.locator('#loading')).toBeHidden()
     expect(Math.abs((await windowOf(page)) - settled)).toBeLessThan(12)
   })
+
+test('shows the next room through an open doorway', async ({ page }) => {
+  await page.evaluate(() => {
+    const door = (wall, at, to) => ({ is: 'door', wall, at: [at, 0], to, open: true })
+    const rooms = [
+      { name: 'Here', things: [door('back', 3, 'There'), { is: 'desk', at: [1, 3] }] },
+      {
+        name: 'There',
+        floor: { kind: 'carpet', colour: '#d01010' },
+        things: [door('left', 3, 'Here')],
+      },
+    ]
+    const kept = { rooms: { format: 'botdeck-home/1', rooms }, time: 'day', doing: 'work' }
+    localStorage.setItem('muse-room', JSON.stringify(kept))
+  })
+  await page.reload()
+  await expect(page.locator('#loading')).toBeHidden()
+  await expect(page.getByLabel('Which room')).toHaveValue('Here')
+  const picture = await page.locator('#view').screenshot()
+  const red = await page.evaluate(async (code) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${code}`)).blob(),
+    )
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    let many = 0
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] > 90 && data[i + 1] < data[i] * 0.45 && data[i + 2] < data[i] * 0.45) many++
+    return many
+  }, picture.toString('base64'))
+  expect(red).toBeGreaterThan(500)
+})

@@ -64,6 +64,10 @@ The page asks for a file, and never for a photo. So photos of a home go only to 
 
 The view of the whole house is not a second model. Each room is drawn where it stands in the house, one after another, with its own light. Where that is follows from the level and the order in the file, and not from the doors, because an assistant can get a plan of doors wrong in ways that cannot be drawn. So a door may lead to a room that is not beside it, and that is not a mistake.
 
+What is seen through a doorway is worked out from the two doors, and not from where the rooms stand. The next room is drawn first, from where the camera would be if the two were joined at that doorway, and the room itself is drawn over it. It then looks right whichever walls the doors are in. A device that is slow enough sees a bit of passage instead.
+
+A door swings away from the room that is seen, whichever side that is. So nothing has to be kept clear for it, and files from before doors had hinges are still right.
+
 Stairs are the only way between levels, and take up a hole in the floor above. The file does not have to say which way they go: the levels do.
 
 ## A setting that would do nothing is refused

@@ -672,3 +672,12 @@ test('says why nobody can eat at a table, unless they can at another', () => {
   const sides = [2.2, 3.8].map((x, i) => ({ is: 'drawers', id: `d${i}`, at: [x, 2.6], wide: 0.9 }))
   assert.match(notes(table, seat(2.75), ...sides), /no way on to the chair/)
 })
+
+test('says when something stands in front of a door that opens', () => {
+  const notes = (...things) => home(things, { size: [4, 4.4] }).notes.join(' ')
+  const machine = { is: 'washing-machine', at: [0.36, 3.9], turn: 90 }
+  const front = /plant is in front of the door of the washing-machine/
+  assert.match(notes(machine, { is: 'plant', at: [1.1, 4], high: 0.8 }), front)
+  assert.doesNotMatch(notes(machine, { is: 'plant', at: [3.35, 4], high: 0.8 }), front)
+  assert.doesNotMatch(notes(machine, { is: 'dog', at: [1.1, 4] }), /in front of the door/)
+})

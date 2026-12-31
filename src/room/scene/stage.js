@@ -249,6 +249,23 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
     }
   }
 
+  // The two sides that are open to whoever looks in. They are there only for a look through a door.
+  const opposite = group(0, 0, 0)
+  opposite.visible = false
+  for (const [wide, at, turn, name] of [
+    [W, [0, H / 2, D / 2], Math.PI, 'back'],
+    [D, [W / 2, H / 2, 0], -Math.PI / 2, 'left'],
+  ])
+    moves.add(
+      add(
+        new THREE.PlaneGeometry(wide, H),
+        mat({ color: room.walls[name], roughness: 0.95 }),
+        at,
+        opposite,
+        { turn: [0, turn, 0], cast: false },
+      ),
+    )
+
   // ---- The windows ----
   const area = ({ size }) => size[0] * size[2]
   const panes = openings.filter((t) => t.is === 'window').sort((a, b) => area(b) - area(a))
@@ -1352,5 +1369,6 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
     rest,
     confetti,
     things,
+    opposite,
   }
 }

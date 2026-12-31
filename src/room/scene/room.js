@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { readCharacter } from './character.js'
 import jolly from './characters/jolly.json'
 import { thin } from './fur.js'
+import { makeDoorway } from './doorway.js'
 import { OWN_HABITS, SAME, STINTS, mealAt, partOfDay, restsFor } from './habits.js'
 import { makeMusic } from './music.js'
 import { SEASON_NAMES, WEATHERS, seasonOf } from './outside.js'
@@ -35,6 +36,8 @@ const LEVELS = [
   { fur: 0.4, ratio: 1.2, shadows: 2, frame: 47 },
   { fur: 0.3, ratio: 0.8, shadows: 3, frame: 63 },
 ]
+/** From this level on, a doorway has only a bit of passage behind it, as the next room is drawn too. */
+const NO_VIEW = 3
 /** After slow frames that last this long together, more or less in a row, it goes down one. */
 const SLOW_MS = 3000
 /** The most that one frame counts for, as a page that was away for a while is not slow. */
@@ -256,7 +259,10 @@ export function makeRoom(
       errand = null
       return resident.jump(mode, now)
     }
-    resident.leave(doorTo(there), now)
+    const door = doorTo(there)
+    resident.leave(door, now)
+    // If it cannot be, it is made ready as the door opens.
+    if (playing) prepare(rooms.find(({ name }) => name === door.to)).catch(() => {})
   }
   /** Puts other rooms in place of these, and carries on with the day in them. */
   function refurnish(home) {
@@ -327,7 +333,7 @@ export function makeRoom(
     for (const puff of stage.has.steam ?? []) puff.visible = false
     for (const run of stage.has.run ?? []) run(now, { bathing: 0, washing: false })
     for (const { thing } of layout.doors)
-      stage.has.doors?.find((door) => door.thing === thing)?.slide(0)
+      stage.has.doors?.find((door) => door.thing === thing)?.swing(0)
   }
   // Going through a door: the picture fades out near one door and in again near the other.
   const FADE = 0.38
@@ -345,6 +351,8 @@ export function makeRoom(
         const { to, from } = through
         const back = to.layout.doors.find((d) => d.to === from)
         enter(to, back)
+        // It comes in through a door that is open already.
+        stage.has.doors?.find((door) => door.thing === back.thing)?.swing(1)
         if (whole) return void (fade = 0)
         focus.set(back.before[0], 1, back.before[1])
         push = 1
@@ -557,6 +565,77 @@ export function makeRoom(
     still()
     tell()
   }
+  /** Builds a room that nobody is in, if it is not there yet. */
+  function furnishEmpty(one) {
+    if (one.stage) return
+    build(one)
+    tidy(one)
+    one.stage.outside.set(seenOutside)
+    one.stage.pinUp(pinned)
+    one.stage.tick()
+    one.stale = 2.5
+  }
+  /** Moves a room on that nobody is in, before it is drawn. */
+  function carryOn(one, dt) {
+    // One that has not been seen for a while is at once as it should be.
+    const by = (speed) => (dt && one.frame === frames - 1 ? 1 - Math.exp(-dt * speed) : 1)
+    one.stage.light(time, by(2.6), { lamp, power: 0 })
+    one.stage.curtains(closed, by(3))
+    one.stage.outside.move(now, dt)
+    for (const { pet } of one.stage.has.pets ?? []) pet.update(now, dt)
+    for (const run of one.stage.has.run ?? []) run(now, { bathing: 0, washing: false })
+    one.frame = frames
+    one.old = one.stale > 0 || !dt
+    one.stale = Math.max(0, (one.stale ?? 0) - dt)
+  }
+  /**
+   * Gets a room ready to be seen while it walks to the door, a little at a time. The graphics card
+   * would otherwise stop everything for a second as the door opens.
+   */
+  async function prepare(one) {
+    if (one.stage) return
+    furnishEmpty(one)
+    const { scene } = one.stage
+    await renderer.compileAsync(scene, camera)
+    const pictures = new Set()
+    scene.traverse(({ material }) => {
+      for (const { map } of [material ?? []].flat()) if (map) pictures.add(map)
+    })
+    for (const picture of pictures) {
+      await new Promise((done) => requestAnimationFrame(done))
+      if (gone || !rooms.includes(one)) return
+      renderer.initTexture(picture)
+    }
+  }
+  const look = makeDoorway(renderer)
+  /** What is behind a door that is open, or opening: the room, and the door that leads back. Null if nothing is drawn there. */
+  function beyond(one, { thing, open }) {
+    if (level >= NO_VIEW || !thing.to || !(thing.open || open > 0.002)) return null
+    // In the whole house, the next room is there already.
+    if (whole && thing.wall === 'left' && house.beside.has(one.room)) return null
+    const there = rooms.find((r) => r.name === thing.to)
+    const back = there?.layout.doors.find((d) => d.to === one.name && d.thing.is === 'door')
+    return back ? { there, back: back.thing } : null
+  }
+  /** Draws what can be seen through the doors of a room, before the room itself. */
+  function lookThrough(one, dt) {
+    for (const door of one.stage.has.doors ?? []) {
+      const seen = beyond(one, door)
+      door.passage.visible = !seen
+      if (!seen) continue
+      const { there } = seen
+      furnishEmpty(there)
+      if (there !== here && there.frame !== frames) carryOn(there, dt)
+      const back = there.stage.has.doors.find(({ thing }) => thing === seen.back)
+      for (const { place } of [door, back]) place.updateWorldMatrix(true, false)
+      renderer.shadowMap.needsUpdate = there === here || there.old
+      there.old = false
+      there.stage.opposite.visible = true
+      look(camera, door.place.matrixWorld, back.place.matrixWorld, there.stage.scene)
+      there.stage.opposite.visible = false
+    }
+  }
+
   let levelBefore = level
   /** Draws all of the rooms as one picture. Each has its own light, so each is drawn by itself, in its place. */
   function drawHouse(dt) {
@@ -566,32 +645,29 @@ export function makeRoom(
     // One more each time, so that the page does not stop while they are all built.
     for (const one of rooms) {
       if (one.stage) continue
-      build(one)
-      tidy(one)
-      one.stage.outside.set(seenOutside)
-      one.stage.pinUp(pinned)
-      one.stage.tick()
-      one.stale = 2.5
+      furnishEmpty(one)
       if (playing) break
+    }
+    for (const one of rooms) if (one.stage && one !== here) carryOn(one, dt)
+    const seeFrom = (one) => {
+      camera.position.copy(eye).add(from).sub(placeOf(one))
+      camera.updateMatrixWorld()
     }
     for (const one of rooms) {
       if (!one.stage) continue
-      camera.position.copy(eye).add(from).sub(placeOf(one))
-      camera.updateMatrixWorld()
+      seeFrom(one)
+      lookThrough(one, dt)
+    }
+    for (const one of rooms) {
+      if (!one.stage) continue
+      seeFrom(one)
       const mine = one === here
       const doors = (one.stage.has.doors ?? []).filter(
         ({ thing }) => thing.wall === 'left' && house.beside.has(one.room),
       )
       for (const { passage } of doors) passage.visible = false
-      if (!mine) {
-        one.stage.light(time, dt ? 1 - Math.exp(-dt * 2.6) : 1, { lamp, power: 0 })
-        one.stage.curtains(closed, dt ? 1 - Math.exp(-dt * 3) : 1)
-        one.stage.outside.move(now, dt)
-        for (const { pet } of one.stage.has.pets ?? []) pet.update(now, dt)
-        for (const run of one.stage.has.run ?? []) run(now, { bathing: 0, washing: false })
-        renderer.shadowMap.needsUpdate = one.stale > 0 || !dt
-        one.stale = Math.max(0, (one.stale ?? 0) - dt)
-      } else renderer.shadowMap.needsUpdate = !dt || frames % LEVELS[level].shadows === 0
+      if (!mine) renderer.shadowMap.needsUpdate = one.old
+      else renderer.shadowMap.needsUpdate = !dt || frames % LEVELS[level].shadows === 0
       renderer.clearStencil()
       renderer.render(one.stage.scene, camera)
       for (const { passage } of doors) passage.visible = true
@@ -649,7 +725,7 @@ export function makeRoom(
           : passing && far < 0.75
             ? 1
             : 0
-      door.slide(door.open + (open - door.open) * (dt ? 1 - Math.exp(-dt * 7) : 1))
+      door.swing(door.open + (open - door.open) * (dt ? 1 - Math.exp(-dt * 3.2) : 1))
     }
     if (resident.mode === 'leave') {
       const { x, z } = resident.door.thing
@@ -735,8 +811,15 @@ export function makeRoom(
     frames++
     if (whole) drawHouse(dt)
     else {
-      if (!dt || frames % LEVELS[level].shadows === 0) renderer.shadowMap.needsUpdate = true
+      renderer.autoClear = false
+      renderer.clear()
+      camera.updateMatrixWorld()
+      const { toneMappingExposure } = renderer
+      lookThrough(here, dt)
+      renderer.toneMappingExposure = toneMappingExposure
+      renderer.shadowMap.needsUpdate = !dt || frames % LEVELS[level].shadows === 0
       renderer.render(stage.scene, camera)
+      renderer.autoClear = true
     }
     guard()
     if (!seen) {
@@ -1034,11 +1117,19 @@ export function makeRoom(
     else pressed?.(thing)
     still()
   }
-  /** Goes to a room, and then gets on with its day there. */
+  /** Something to do in a room that it was sent to, so that it does not turn round and leave. */
+  function somethingIn({ layout }) {
+    if (wants !== 'routine' || busy) return 'walk'
+    const can = [...OWN_HABITS, ...restsFor(part, helps)].filter(
+      (mode) => mode !== 'walk' && mode !== last && mode !== sat && layout.has(mode),
+    )
+    return pick(can) ?? 'walk'
+  }
+  /** Goes to a room, and does something there. */
   function visit(name) {
     const there = rooms.find((r) => r.name === name)
     if (!there) return
-    if (playing || there === here) head(there, 'walk')
+    if (playing || there === here) head(there, somethingIn(there))
     else {
       errand = null
       enter(there, null)
@@ -1086,6 +1177,7 @@ export function makeRoom(
       tick()
       light('day', 1, { dim: 1, power: 0 })
       curtains(false, 1)
+      for (const { passage } of one.stage.has.doors ?? []) passage.visible = true
       if (one !== here) {
         one.stage.outside.set(seenOutside)
         tidy(one)

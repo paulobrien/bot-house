@@ -742,6 +742,19 @@ function check(room, bad, note, full) {
     if (t.size[2] > 1.2 && t.x / w + t.z / d > 0.3)
       note(`${room.name}: the ${t.id} is tall and near the front, so it hides part of the room.`)
 
+  // Nobody uses these, so it only looks wrong.
+  for (const t of floor) {
+    if (!['fridge', 'washing-machine', 'wardrobe'].includes(t.is)) continue
+    const out = t.size[1] / 2 + 0.25
+    const [x, z] = [t.x + Math.sin(t.angle) * out, t.z + Math.cos(t.angle) * out]
+    const front = { is: 'stool', x, z, angle: t.angle, size: [t.size[0], 0.5] }
+    for (const other of floor)
+      if (other !== t && !['cat', 'dog'].includes(other.is) && hits(front, other) > 0.05)
+        note(
+          `${room.name}: the ${other.id} is in front of the door of the ${t.id}. Leave 0.5 m clear there.`,
+        )
+  }
+
   // Finding ways about is the slow part, and there is enough to put right first.
   if (full()) return
   const layout = layoutOf(room)
