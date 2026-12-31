@@ -1,5 +1,5 @@
 import { readCharacter } from './character.js'
-import { MOST_ROWS, shapeCharacter } from './shaping.js'
+import { MOST_MEASURES, MOST_ROWS, shapeCharacter } from './shaping.js'
 import { Surface, TooSlow } from './surface.js'
 
 const r2 = (n) => Math.round(n * 100) / 100 || 0
@@ -90,6 +90,22 @@ function measure(raw) {
     problems.push(
       'parts: Nothing is on "body", apart from any lights. Every character needs a solid body.',
     )
+  const names = new Set(c.parts.map((p) => p.name))
+  for (const p of c.parts)
+    if (lights.has(p.over))
+      warnings.push(
+        `part "${p.name}": It goes round "${p.over}", which is only lights. Set "over" to a solid part.`,
+      )
+  if (lights.has(c.face.muzzle))
+    warnings.push(
+      `face.muzzle: "${c.face.muzzle}" is only lights, so the mouth cannot be on it. Name a solid part.`,
+    )
+  for (const p of c.parts)
+    // Only one that was left out can name a part that is not there.
+    if (p.over && !names.has(p.over))
+      warnings.push(
+        `part "${p.name}": It has no "over", which means the part called "body", and there is no part called that. Set "over" to the part that it goes round.`,
+      )
   if (problems.length) return nothing
   let shaped
   try {
@@ -103,7 +119,7 @@ function measure(raw) {
   if (problems.length) return nothing
 
   const always = c.parts.length
-  const work = { rows: MOST_ROWS }
+  const work = { left: MOST_MEASURES, rows: MOST_ROWS }
   const things = made
     .filter((m) => !m.trim)
     .map((m) => {
@@ -291,17 +307,19 @@ function measure(raw) {
       )
   }
   const trunk = Math.max(
+    0,
     ...own
       .filter(
         (m) =>
           m.joint === 'body' &&
           !m.other &&
           m.when.length === 6 &&
-          ['turned', 'ball', 'wrap'].includes(m.shape),
+          ['turned', 'ball', 'wrap', 'box', 'puff', 'sweep'].includes(m.shape),
       )
       .map((m) => surface(m.name).out(Math.PI / 2, c.joints.shoulder[1]) ?? 0),
   )
-  if (c.joints.shoulder[0] > trunk)
+  // With nothing at that height there is no width to compare it with.
+  if (trunk > 0 && c.joints.shoulder[0] > trunk)
     warnings.push(
       `joints.shoulder: It is ${r2(c.joints.shoulder[0])} from the middle, but the body and clothes reach only ${r2(trunk)} at that height, so the arms will look stuck on the outside. Move the shoulder and the arm parts in to about ${r2(trunk - 0.05)}.`,
     )

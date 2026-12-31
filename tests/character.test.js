@@ -240,3 +240,48 @@ test('a small file with huge shapes is drawn, or refused, without holding up the
     assert.ok(took < 5000, `${finish} with ${points} points took ${Math.round(took)} ms`)
   }
 })
+
+test('clothes with no "over" need a part called "body", and say so', () => {
+  const file = JSON.parse(read(FILES.jolly))
+  const material = file.parts[0].material
+  for (const p of file.parts) {
+    if (p.name === 'body') p.name = 'torso'
+    if (p.snap === 'body') p.snap = 'torso'
+  }
+  if (file.face.on === 'body') file.face.on = 'torso'
+  const wearing = (over) => ({
+    name: 'scarf',
+    on: 'body',
+    shape: 'scarf',
+    material,
+    top: 0.85,
+    over,
+  })
+  const found = (over) => check({ ...file, parts: [...file.parts, wearing(over)] })
+  const { problems, warnings } = found()
+  assert.doesNotMatch(problems.join(), /undefined/)
+  assert.match(warnings.join(), /"scarf": It has no "over"/)
+  assert.doesNotMatch(found('torso').warnings.join(), /no "over"/)
+
+  const lights = { name: 'glow', on: 'body', shape: 'sparkles', material: '#ffcc00', size: 0.3 }
+  file.parts.push({ ...lights, at: [0, 0.6, 0] })
+  assert.match(found('glow').warnings.join(), /round "glow", which is only lights/)
+})
+
+test('shoulders are measured on a body of any shape', () => {
+  const file = JSON.parse(read(FILES.jolly))
+  const at = file.parts.findIndex((p) => p.name === 'body')
+  const { name, on, material } = file.parts[at]
+  file.parts[at] = { name, on, material, shape: 'box', size: [0.4, 1, 0.35], at: [0, 0.8, 0] }
+  file.joints.shoulder = [0.35, 0.7]
+  const { warnings } = check(file)
+  assert.match(warnings.join(), /shoulder: It is 0.35 .* reach only 0.2 /)
+  assert.doesNotMatch(warnings.join(), /Infinity/)
+})
+
+test('looking at lights as if they were solid counts nothing wrongly', async () => {
+  const { Surface } = await import('../src/room/scene/surface.js')
+  const work = { rows: 1000 }
+  new Surface([{ attributes: { position: { array: new Float32Array(80 * 3) } } }], { work })
+  assert.ok(Number.isFinite(work.rows))
+})

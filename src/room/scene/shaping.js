@@ -12,11 +12,11 @@ const FARTHEST = 5
 /** How many times fur is compared with the clothes over it. */
 const MOST_TESTS = 50_000_000
 /** How many triangles are looked at to lay things on others. Characters with many clothes need about 1 million. */
-const MOST_MEASURES = 100_000_000
+export const MOST_MEASURES = 100_000_000
 /** How many times a triangle is listed at a height, to lay things on it. See `Surface`. */
 export const MOST_ROWS = 20_000_000
-/** How many small boxes of space are looked in for clothes. */
-const MOST_CELLS = 100_000_000
+/** How many small boxes of space are looked in for clothes. Furry characters need about 60,000. */
+const MOST_CELLS = 5_000_000
 const steps = (size, per, least, most) => Math.round(Math.min(most, Math.max(least, size * per)))
 export const shellsFor = ({ finish, length }) =>
   ['fur', 'plush'].includes(finish) ? Math.min(24, Math.max(6, Math.round(length * 1100))) : 1
@@ -295,7 +295,7 @@ export function shapeCharacter(c) {
       for (
         let name = p.over;
         name && !layers.some((l) => l.name === name);
-        name = byName.get(name).over
+        name = byName.get(name)?.over
       )
         layers.push({ name, under: surface(name) })
       const across = 120

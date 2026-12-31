@@ -67,6 +67,13 @@ test('what is fixed to a tail moves with it', () => {
     }),
   )
   assert.equal(of.size, 2)
+  // As it is drawn, which failed for what is not part of the tail itself.
+  for (const [m, { tail, own }] of of) {
+    const { skinIndex, skinWeight } = tail.skin(m.geometry.clone(), own).attributes
+    assert.equal(skinIndex.count, m.geometry.attributes.position.count)
+    for (let i = 0; i < skinWeight.count; i++)
+      assert.ok(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) - 1) < 0.01)
+  }
 })
 
 test('it sways, and comes to no harm when the character is moved suddenly', () => {

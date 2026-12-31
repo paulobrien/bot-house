@@ -450,6 +450,8 @@ export function makeRoom(
     }
     return far
   }
+  /** What the picture was last made to fit. */
+  let fitted = ''
   function size() {
     const { clientWidth: w, clientHeight: h } = holder
     if (!w || !h) return false
@@ -461,6 +463,7 @@ export function makeRoom(
       canvas.height !== Math.floor(h * ratio)
     )
       renderer.setDrawingBufferSize(w, h, ratio)
+    fitted = `${w} ${h} ${ratio}`
     camera.aspect = w / h
     const seen = Math.tan((camera.fov * Math.PI) / 360) * 2
     if (whole) reach = farFromHouse(camera) * nearHouse
@@ -841,7 +844,9 @@ export function makeRoom(
     lookOut()
     // The same meal comes round again tomorrow.
     if (!meal()) cooked = eaten = null
-    if (moved && (wants === 'routine' || wants === 'work')) follow()
+    const follows = moved && (wants === 'routine' || wants === 'work')
+    if (follows) follow()
+    return follows
   }
   let sky = {}
   let seenOutside = { season: 'winter', weather: null }
@@ -1111,7 +1116,10 @@ export function makeRoom(
   })
 
   const watch = new ResizeObserver(() => {
+    const had = fitted
     if (!size()) return
+    // It always says the size once at the start, which a still room has been drawn at already.
+    if (fitted === had) return
     moveCamera(1)
     still()
   })
@@ -1133,7 +1141,11 @@ export function makeRoom(
       if (gone) return
       const first = !ready
       ready = true
-      if (first && !on) still()
+      if (first && !on) {
+        // Before the first picture, so that it is not drawn once more at the right size.
+        if (size()) moveCamera(1)
+        still()
+      }
       if (on === playing) return
       if (!on) arrive()
       playing = on
@@ -1239,8 +1251,8 @@ export function makeRoom(
     setTime(next) {
       if (next === choice) return
       choice = next
-      tick()
-      still()
+      // Following it has drawn it.
+      if (!tick()) still()
     },
     /** `work`, `sleep` or `dance`, or `routine` for whatever suits the time. */
     ask(next) {

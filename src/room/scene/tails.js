@@ -146,7 +146,7 @@ function makeTail({ line, long }) {
     skin(geometry, own) {
       const { position: p, uv } = geometry.attributes
       const [which, weight] = [new Uint16Array(p.count * 4), new Float32Array(p.count * 4)]
-      const ring = own && new Map(line.map((r) => [r.at, r]))
+      const ring = own ? new Map(line.map((r) => [r.at, r])) : null
       for (let i = 0; i < p.count; i++) {
         let near = ring?.get(uv.getY(i))
         if (!near) {

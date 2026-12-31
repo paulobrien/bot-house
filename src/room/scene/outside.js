@@ -193,8 +193,9 @@ export function makeOutside(scene, hole, z, { number = 1, like = null } = {}) {
   scene.add(falling, rain)
 
   let fall = null
-  function change() {
-    if (!like) for (const map of Object.values(maps)) map.redraw()
+  /** `drawn` if the views show this already. */
+  function change(drawn = false) {
+    if (!drawn && !like) for (const map of Object.values(maps)) map.redraw()
     const kind = weather === null || weather === 'clear' ? NATURAL[season] : weather
     // Snow does not fall out of a clear sky.
     fall = (weather === 'clear' && kind === 'snow' ? null : FALLS[kind]) ?? null
@@ -210,7 +211,7 @@ export function makeOutside(scene, hole, z, { number = 1, like = null } = {}) {
     }
     tints.needsUpdate = true
   }
-  change()
+  change(true)
 
   return {
     maps,
