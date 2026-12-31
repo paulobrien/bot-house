@@ -149,6 +149,13 @@ export function readHome(file) {
   else if (!uses.has('desk')) note('There is no desk, so it works in a chair or on a sofa.')
   if (!uses.has('sleep'))
     note('There is no bed that it can get into, so it naps or works at night.')
+  // One place to eat is enough for a home.
+  if (!uses.has('eat'))
+    for (const room of rooms) {
+      const { hungry } = layoutOf(room)
+      const [best] = WHY_HUNGRY.flatMap((why) => hungry.filter((one) => one.why === why))
+      if (best) note(`${room.name}: ${sayHungry(best)}`)
+    }
   return problems.length ? refused() : { home: { rooms }, problems, notes }
 }
 
@@ -556,9 +563,21 @@ const DOES = {
   wash: 'stand at it',
 }
 
+/** What can stop somebody eating at a table, starting with what is easiest to put right. */
+const WHY_HUNGRY = ['side', 'behind', 'far', 'away']
+const sayHungry = ({ why, chair, table, far }) =>
+  ({
+    side: `nobody can eat at the ${table?.id}, as there is no way on to the ${chair.id}. Leave 0.9 m clear at one side of it.`,
+    behind: `nobody can eat at the ${table?.id}, as the ${chair.id} cannot be pulled out. Leave 0.3 m clear behind it.`,
+    far: `nobody can eat at the ${table?.id}, as the ${chair.id} is ${round(far)} m from it. Move it to within 0.3 m.`,
+    away: 'nobody can eat at the table, as no chair faces it. Turn one towards it, within 0.3 m.',
+  })[why]
+
 const clearFor = (mode, thing) => {
   if (mode === 'desk') return 'Leave about 1.4 m clear in front of it, for the chair.'
   if (thing.on) return `Leave about 0.8 m clear in front of the ${thing.on.id}.`
+  if (['armchair', 'sofa'].includes(thing.is))
+    return 'Leave about 0.8 m clear in front of it, or 0.3 m if there is room to stand beside a front corner.'
   if (['read', 'cook', 'work', 'nap', 'loo', 'bathe', 'wash'].includes(mode))
     return 'Leave about 0.8 m clear in front of it.'
   return 'Leave about 0.8 m clear beside it.'

@@ -48,9 +48,13 @@ function discard(thing) {
 /** `routine` says what the character does next when left alone; `calm` moves without walking about. */
 export function makeResident(look, { routine = () => 'walk', calm = false, layout, gone } = {}) {
   /** Where a pose is in the room it is in now. The poses are written for the first room. */
-  const put = (mode, k) => {
-    const { frame } = layout.use(mode)
+  const put = (mode, k, s = 0) => {
+    const { frame, side = [0, 0] } = layout.use(mode)
     ;[k.x, k.z] = frame.point(k.x, k.z)
+    // From beside a front corner, it hops across to the seat.
+    const across = 1 - gentle(Math.min(1, Math.max(0, (s - 0.6) / 0.52)))
+    k.x += side[0] * across
+    k.z += side[1] * across
     k.face = frame.face(k.face)
     k.y -= frame.drop * Math.min(1, k.bend / 1.42)
     return k
@@ -379,7 +383,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
       fromKeys.z = k.x - KEYBOARD.x
       fromKeys.chair = Math.min(CHAIR.x, k.x)
     }
-    if (k) put(at.place, k)
+    if (k) put(at.place, k, at.s)
     let showing = 'normal'
     const t = now - at.since
 

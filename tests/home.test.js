@@ -634,3 +634,41 @@ test('writes a name as it is, whatever is in it', () => {
   }
   assert.deepEqual(JSON.parse(writeHome(file)), file)
 })
+
+test('sits down with a low table close in front, from beside it', () => {
+  const at = (is, gap, more) => {
+    const deep = is === 'sofa' ? 0.95 : 0.88
+    const table = {
+      is: 'table',
+      at: [3, 0.6 + deep / 2 + gap + 0.3],
+      deep: 0.6,
+      high: 0.4,
+      ...more,
+    }
+    const { home, problems } = readHome({
+      format: HOME_FORMAT,
+      rooms: [{ name: 'A', things: [{ is, at: [3, 0.6] }, table] }],
+    })
+    return home ? layoutOf(home.rooms[0]).use('nap') : problems.join(' ')
+  }
+  for (const is of ['armchair', 'sofa']) {
+    assert.equal(at(is, 0.8).side, undefined, 'straight in, if there is room')
+    const use = at(is, 0.35)
+    assert.ok(use.side, is)
+    assert.match(at(is, 0.15), /or 0\.3 m if there is room to stand beside a front corner/)
+  }
+  assert.match(at('armchair', 0.35, { wide: 2.2 }), /cannot sit down/)
+})
+
+test('says why nobody can eat at a table, unless they can at another', () => {
+  const notes = (...things) => home(things, { size: [6, 6] }).notes.join(' ')
+  const table = { is: 'table', at: [3, 3.4], high: 0.7 }
+  const seat = (z, turn = 0) => ({ is: 'chair', id: `chair at ${z}`, at: [3, z], turn })
+  assert.doesNotMatch(notes(table, seat(2.75)), /eat/)
+  assert.doesNotMatch(notes(table), /eat/, 'no chairs, as in a hall')
+  assert.match(notes(table, seat(2.2)), /as the chair at 2\.2 is 0\.\d+ m from it/)
+  assert.match(notes(table, seat(2.75, 180)), /no chair faces it/)
+  assert.doesNotMatch(notes(table, seat(2.75), seat(5, 180)), /eat/)
+  const sides = [2.2, 3.8].map((x, i) => ({ is: 'drawers', id: `d${i}`, at: [x, 2.6], wide: 0.9 }))
+  assert.match(notes(table, seat(2.75), ...sides), /no way on to the chair/)
+})

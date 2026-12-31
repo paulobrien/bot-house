@@ -335,20 +335,50 @@ function arrange(room) {
     )
       uses.set(mode, { mode, thing, ...use })
   }
-  /** A chair that faces a table is one to eat at. It is pulled out, to leave room for a tummy. */
+  /**
+   * Ways to sit down where there is less room in front, as at a low table: at either end of a sofa, or
+   * from beside a front corner. `side` is how far that is from where it would stand otherwise.
+   */
+  function squeeze(t, [first]) {
+    const [wide, deep] = t.size
+    const end = Math.max(0, (wide - 1.1) / 2)
+    const shifts = end > 0.05 ? [0, end, -end] : [0]
+    // Its legs have to go somewhere.
+    const fits = shifts.filter((x) => gapAt(...front2(t, deep / 2 + 0.13, x)) >= 0.13)
+    const from = (shift, across, back) => {
+      const frame = frameOf(t, { shift })
+      const [x, z] = frame.point(first.x, first.z)
+      const side = turnBy([across, back], t.angle)
+      return { frame, shift, side, start: [x + side[0], z + side[1]] }
+    }
+    return [
+      ...fits.map((shift) => from(shift, 0, 0)),
+      ...[0.55, -0.55, 0.75, -0.75].flatMap((across) =>
+        fits.flatMap((shift) => [from(shift, across, 0), from(shift, across, -0.3)]),
+      ),
+    ]
+  }
+  const isTable = (t) => t.is === 'table' && t.size[2] > 0.5
+  /**
+   * A chair that faces a table is one to eat at. It is pulled out, to leave room for a tummy. Returns
+   * why that cannot be done, if it cannot.
+   */
   function sitUp(chair) {
-    const isTable = (t) => t.is === 'table' && t.size[2] > 0.5
     let far = 0.05
     let table = null
-    for (; far < 0.75 && !table; far += 0.01) {
+    for (; far < 1.6 && !table; far += 0.01) {
       const point = front2(chair, far)
       table = solid.find((t, k) => isTable(t) && edges[k](...point) < 0.005)
     }
+    if (!table) return { why: 'away' }
     const pull = Math.max(0, SAT_UP - far)
-    if (!table || SAT_UP - far < -0.12) return
+    if (SAT_UP - far < -0.12) return { why: 'far', table, far: far - chair.size[1] / 2 }
     const back = front2(chair, -0.24 - pull)
-    if (!solid.every((t, k) => t === chair || edges[k](...back) > 0)) return
-    if (pull && (back[0] < -w / 2 || back[1] < -d / 2)) return
+    if (
+      !solid.every((t, k) => t === chair || edges[k](...back) > 0) ||
+      (pull && (back[0] < -w / 2 || back[1] < -d / 2))
+    )
+      return { why: 'behind', table }
     const [first] = PLACES.eat.keys
     const [x, z] = front2(chair, far + 0.17)
     offer(
@@ -365,22 +395,23 @@ function arrange(room) {
         }
       }),
     )
+    return uses.has('eat') ? null : { why: 'side', table }
   }
+  /** Why nobody can eat here, for each chair, if there is a table for it. */
+  const hungry = []
   for (const t of room.things) {
     for (const mode of KINDS[t.is].uses ?? []) {
       if (PLACES[mode]) {
         const [first] = PLACES[mode].keys
         const spare = mode === 'sleep' ? (t.size[0] - 1.06) / 2 : 0
         const ways = mode === 'sleep' ? [false, true] : [false]
-        offer(
-          mode,
-          t,
-          ways.map((flip) => {
-            const shift = flip ? spare : -spare
-            const frame = frameOf(t, { flip, shift })
-            return { frame, shift, start: frame.point(first.x, first.z) }
-          }),
-        )
+        const options = ways.map((flip) => {
+          const shift = flip ? spare : -spare
+          const frame = frameOf(t, { flip, shift })
+          return { frame, shift, start: frame.point(first.x, first.z) }
+        })
+        const isTight = ['armchair', 'sofa'].includes(t.is) && !reach(options[0].start)
+        offer(mode, t, isTight ? [...options, ...squeeze(t, PLACES[mode].keys)] : options)
       } else if (mode === 'water' || mode === 'stroke') {
         // A small plant on a shelf or a table looks after itself.
         if (t.on || (mode === 'water' && t.size[2] < 0.8)) continue
@@ -439,7 +470,7 @@ function arrange(room) {
         }
       }
     }
-    if (t.is === 'chair') sitUp(t)
+    if (t.is === 'chair' && solid.some(isTable)) hungry.push({ chair: t, ...sitUp(t) })
     if (t.is === 'window') {
       const options = [1.15, 0.95, 0.75, 1.4, 1.7].map((far) => ({
         start: front2(t, far),
@@ -480,6 +511,8 @@ function arrange(room) {
     uses,
     use,
     blocked,
+    /** Why nobody can eat at each chair. Only for a room where nobody can. */
+    hungry: uses.has('eat') ? [] : hungry,
     /** Where the chair of each desk stands when nobody is using it. */
     chairs,
     doors,
