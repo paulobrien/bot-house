@@ -20,13 +20,15 @@ A small 3D room in your browser, with a character living in it who works, wander
 - **Things to click:** the lamp, curtains, globe, record player and cat.
 - **A usual room to decorate:** walls, rug and picture, and a cat, a dog or neither.
 - **Music** for dancing, made in the browser.
-- **Nothing to sign in to:** your character and choices stay in your browser.
+- **Nothing to sign in to:** your character, rooms and choices stay in your browser.
+
+![Jolly eating a meal at a round kitchen table, sitting in an armchair with a grey cat asleep on its lap, and laughing at a desk with a game controller, in front of a driving game.](docs/images/day.png)
 
 ![A tabby cat, a spaniel and a wizard, each sitting in the armchair and typing on a laptop.](docs/images/characters.png)
 
 Animals, people and invented creatures all work, as long as they can stand on two legs. The cat, dog and wizard above are in [`tests/characters`](tests/characters), so you can open them and change them.
 
-![A house with its front open, on two floors. Upstairs are a tiled bathroom, a bedroom with flowered wallpaper, and a blue study where Jolly works at a desk. Downstairs are a green living room with a fire, a kitchen with a red fridge, and a hall with stairs and a dog.](docs/images/rooms.png)
+![A house with its front open, on two floors. Upstairs are a tiled bathroom, a bedroom with flowered wallpaper, and a blue study where Jolly works at a desk. Downstairs are a green living room with a fire, a kitchen with a red fridge, and a hall with stairs and a dog. Buttons along the bottom choose the room, what Jolly does and the light.](docs/images/rooms.png)
 
 This house comes with it, to try or to start from.
 
