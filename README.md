@@ -84,7 +84,7 @@ A character is a JSON file of shapes, colours and positions. It holds no code. R
 
 The directions for assistants are written in [`src/room/directions.md`](src/room/directions.md). Those for rooms are in [`src/room/rooms.md`](src/room/rooms.md). The build adds the exact limits of every setting, taken from the code that checks them, and full examples.
 
-The same room is a widget in [BotDeck](https://github.com/paulobrien/pobdeck), a self-hosted dashboard. Files work in both. The reasons for this and other choices are in [Decisions](docs/decisions.md).
+The same room is a widget in [BotDeck](https://github.com/paulobrien/bot-deck), a self-hosted dashboard. Files work in both. The reasons for this and other choices are in [Decisions](docs/decisions.md).
 
 ## Privacy and data
 
@@ -148,7 +148,7 @@ This makes a Worker called `muse-room` in your account with only files in it. Wr
 
 ## Contributing
 
-See [Contributing](CONTRIBUTING.md). [Open an issue](https://github.com/paulobrien/muse-room/issues) to ask for help or suggest something. Report security problems [privately](SECURITY.md).
+See [Contributing](CONTRIBUTING.md). [Open an issue](https://github.com/paulobrien/bot-house/issues) to ask for help or suggest something. Report security problems [privately](SECURITY.md).
 
 ## Licence and credits
 

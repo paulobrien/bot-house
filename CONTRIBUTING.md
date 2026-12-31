@@ -4,7 +4,7 @@ Bug reports, ideas, documentation and code are welcome.
 
 ## Report a problem or suggest something
 
-[Search the issues](https://github.com/paulobrien/muse-room/issues) first, then open one. For a problem, include what you did, what you expected, what happened, and your browser and device. If it is about a character, attach its file if you are happy for it to be public.
+[Search the issues](https://github.com/paulobrien/bot-house/issues) first, then open one. For a problem, include what you did, what you expected, what happened, and your browser and device. If it is about a character, attach its file if you are happy for it to be public.
 
 Issues are public. Leave out keys, private addresses and personal information, and check your screenshots.
 

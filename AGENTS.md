@@ -30,7 +30,7 @@ BotDeck's Room widget has an exact copy of `src/room`, in its `src/modules/room/
 After changing `src/room`:
 
 1. Commit it here, and push.
-2. In BotDeck, run `npm run room:update`. It takes the last commit from a `muse-room` folder beside it, or from GitHub.
+2. In BotDeck, run `npm run room:update`. It takes the last commit from a `bot-house` or `muse-room` folder beside it, or from GitHub.
 3. Test the widget there, and push that too.
 4. Run `npm run check:botdeck` here. A workflow also runs it every day, and after each push that changes the room, when it waits up to 40 minutes for BotDeck. It fails if they are still different.
 

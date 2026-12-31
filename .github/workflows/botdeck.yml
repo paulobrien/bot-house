@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.repository == 'paulobrien/muse-room'
+    if: github.repository == 'paulobrien/bot-house'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

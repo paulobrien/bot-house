@@ -9,7 +9,7 @@ const here = execFileSync('git', ['rev-parse', 'HEAD:src/room'], { encoding: 'ut
 const token = process.env.GH_TOKEN
 async function look() {
   const reply = await fetch(
-    `https://api.github.com/repos/paulobrien/pobdeck/git/trees/${encodeURIComponent(`main:${COPY}`)}`,
+    `https://api.github.com/repos/paulobrien/bot-deck/git/trees/${encodeURIComponent(`main:${COPY}`)}`,
     { headers: { 'User-Agent': 'muse-room', ...(token && { Authorization: `Bearer ${token}` }) } },
   )
   if (!reply.ok) throw new Error(`GitHub answered ${reply.status} for BotDeck's copy.`)
