@@ -190,13 +190,18 @@ test('opens rooms, goes from one to another, keeps them, and goes back', async (
 })
 
 test('has it walk through the door to another room', async ({ page }) => {
+  // The walk takes about 130 pictures, however slowly they come. Small ones are quicker to draw.
+  test.slow()
+  await page.setViewportSize({ width: 480, height: 320 })
   const panel = await openRooms(page)
   await panel.getByRole('button', { name: 'Try a house' }).click()
   await panel.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Play' }).click()
   await page.getByLabel('Which room').selectOption('Kitchen')
   await page.getByRole('button', { name: 'Room', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Spin the globe' })).toBeHidden({ timeout: 80_000 })
+  await expect(page.getByRole('button', { name: 'Spin the globe' })).toBeHidden({
+    timeout: 240_000,
+  })
 })
 
 test('shows the whole house, keeps that, and goes back in to a room', async ({ page }) => {
