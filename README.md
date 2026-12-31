@@ -1,6 +1,6 @@
 # Muse Room
 
-A small 3D room in your browser, with a character living in it who works, wanders about, dances and sleeps. Your own AI assistant can design the character, from its own look or from pictures you give it, and the rooms, from photos of yours. You open the files it makes.
+A small 3D house in your browser, with a character living in it who works, wanders about, dances and sleeps. Your own AI assistant can design the character, from its own look or from pictures you give it, and the rooms, from photos of yours. You open the files it makes.
 
 **Status:** in use, and still changing. There are no numbered releases yet. Try it at [museroom.modaco.com](https://museroom.modaco.com).
 
