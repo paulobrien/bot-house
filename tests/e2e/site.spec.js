@@ -260,3 +260,35 @@ test('opens at night with the only bed in another room', async ({ page }) => {
   await expect(page.locator('#loading')).toBeHidden()
   await expect(page.getByLabel('Which room')).toHaveValue('Bedroom')
 })
+
+/** How bright each part of the window is, from 0 to 255. */
+async function windowOf(page) {
+  const picture = await page.screenshot({ clip: { x: 775, y: 150, width: 85, height: 80 } })
+  return page.evaluate(async (code) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${code}`)).blob(),
+    )
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    return (
+      data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / (data.length * 0.75)
+    )
+  }, picture.toString('base64'))
+}
+
+for (const [name, hour] of [
+  ['midday', 12],
+  ['midnight', 0],
+])
+  test(`opens with the sky of the hour at ${name}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2026, 5, 1, hour, 30))
+    await page.reload()
+    await expect(page.locator('#loading')).toBeHidden()
+    // Paused, it is drawn once, as it should look.
+    const settled = await windowOf(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.reload()
+    await expect(page.locator('#loading')).toBeHidden()
+    expect(Math.abs((await windowOf(page)) - settled)).toBeLessThan(12)
+  })

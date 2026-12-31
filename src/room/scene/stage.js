@@ -1231,8 +1231,11 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
   const tint = new THREE.Color()
   const up = new THREE.Vector3(0, 1, 0)
   const extra = has.lit ?? []
-  /** Moves the light towards a time of day: all the way for 1. */
-  function light(time, amount, { lamp = null, dim = 1, power = 1 } = {}) {
+  let begun = false
+  /** Moves the light towards a time of day: all the way for 1, and the first time it is asked. */
+  function light(time, much, { lamp = null, dim = 1, power = 1 } = {}) {
+    const amount = begun ? much : 1
+    begun = true
     const to = { ...TIMES[time] }
     if (lamp === false) to.glow = to.lamp = 0
     if (lamp) {
