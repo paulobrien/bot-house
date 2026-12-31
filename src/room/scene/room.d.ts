@@ -61,8 +61,11 @@ export interface Room {
   cheer(): void
   /** The same as clicking it, for those who cannot. */
   touch(thing: Thing): void
-  /** Whether the lamp is on and the curtains closed, what there is to touch, and if it is all showing. */
-  state(): { lamp: boolean; curtains: boolean; things: Thing[]; whole: boolean }
+  /**
+   * Whether the lamp is on, the curtains closed and a fire lit, what there is to touch, and if it is
+   * all showing.
+   */
+  state(): { lamp: boolean; curtains: boolean; fire: boolean; things: Thing[]; whole: boolean }
   /** Returns what is wrong with the file, if anything. */
   wear(file: unknown): string[]
   /** The character from every side. */

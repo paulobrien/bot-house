@@ -48,8 +48,9 @@ test('opens a character with the keyboard, keeps it, and goes back to Jolly', as
     page.getByRole('application', { name: 'A small room where Wizard lives' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Character' }).click()
-  await page.getByRole('button', { name: 'Go back to Jolly' }).click()
+  await page.getByRole('button', { name: 'Go back to Jolly' }).press('Enter')
   await expect(panel.getByText('Jolly is back.')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Save the character' })).toBeFocused()
 })
 
 test('keeps how the room is decorated', async ({ page }) => {
@@ -187,6 +188,24 @@ test('opens rooms, goes from one to another, keeps them, and goes back', async (
   await again.getByRole('button', { name: 'Go back to the usual room' }).click()
   await expect(again.getByText('The usual room is back.')).toBeVisible()
   await expect(page.locator('#where-set')).toBeHidden()
+})
+
+test('says if the fire is lit, and keeps the keyboard in place as buttons go', async ({ page }) => {
+  const panel = await openRooms(page)
+  await panel.getByRole('button', { name: 'Try a house' }).press('Enter')
+  await expect(panel.getByRole('button', { name: 'Try a house' })).toBeFocused()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await page.getByLabel('Which room').selectOption('Living room')
+  await page.getByRole('button', { name: 'Room', exact: true }).click()
+  const fire = page.getByRole('button', { name: 'Fire' })
+  const lit = await fire.getAttribute('aria-pressed')
+  await fire.press('Enter')
+  await expect(fire).toHaveAttribute('aria-pressed', lit === 'true' ? 'false' : 'true')
+
+  await page.getByRole('button', { name: 'Your own rooms' }).click()
+  await panel.getByRole('button', { name: 'Go back to the usual room' }).press('Enter')
+  await expect(panel.getByText('The usual room is back.')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Try a house' })).toBeFocused()
 })
 
 test('has it walk through the door to another room', async ({ page }) => {

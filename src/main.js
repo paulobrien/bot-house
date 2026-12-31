@@ -101,9 +101,10 @@ try {
 
 /** The buttons for things in the room, which can also change by themselves or with a click. */
 function things() {
-  const { lamp, curtains, things: here } = room.state()
+  const { lamp, curtains, fire, things: here } = room.state()
   const thing = (name) => document.querySelector(`[data-thing="${name}"]`)
   press(thing('lamp'), lamp)
+  press(thing('fire'), fire)
   press(thing('record'), kept.sound && kept.doing === 'dance')
   thing('curtains').textContent = curtains ? 'Open the curtains' : 'Close the curtains'
   for (const button of document.querySelectorAll('[data-thing]')) {
@@ -379,7 +380,9 @@ if (room) {
       'rooms.json',
     )
   $('rooms-photo').onclick = () => room.photo().toBlob((blob) => blob && save(blob, 'rooms.png'))
+  // These two go once pressed, so the keyboard moves to the button beside them that stays.
   $('rooms-reset').onclick = () => {
+    $('rooms-try').focus()
     keep({ rooms: null })
     result('rooms', 'The usual room is back.')
   }
@@ -391,6 +394,7 @@ if (room) {
   $('sheet').onclick = () =>
     room.picture().toBlob((blob) => blob && save(blob, `${fileName()}-pictures.png`))
   $('reset').onclick = () => {
+    $('save').focus()
     checker?.terminate()
     room.wear(null)
     keep({ character: null })

@@ -1126,6 +1126,7 @@ export function makeRoom(
     return found
   }
   const isLit = () => lamp ?? time !== 'day'
+  const isBurning = () => (stage.has.fires ?? []).some((fire) => fire.visible)
   function touch(thing) {
     if (thing === 'character') return greet()
     for (const one of rooms) one.stale = 2.5
@@ -1137,9 +1138,8 @@ export function makeRoom(
     else if (thing === 'cat' || thing === 'dog') {
       for (const { is, pet } of stage.has.pets ?? []) if (is === thing) pet.wake(now)
     } else if (thing === 'fire') {
-      const fires = stage.has.fires ?? []
-      const lit = fires.some((fire) => fire.visible)
-      for (const fire of fires) fire.visible = !lit
+      const lit = isBurning()
+      for (const fire of stage.has.fires ?? []) fire.visible = !lit
     } else if (thing === 'toilet' || thing === 'bath') {
       const mode = thing === 'toilet' ? 'loo' : 'bathe'
       if (here.layout.has(mode)) playing ? go(mode) : settleIn(mode)
@@ -1368,6 +1368,7 @@ export function makeRoom(
     state: () => ({
       lamp: isLit(),
       curtains: closed,
+      fire: isBurning(),
       /** Whether it shows the whole house, which only a home of several rooms has. */
       whole,
       things: [...new Set(stage.things.map(({ name }) => name))].filter(
