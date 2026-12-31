@@ -20,7 +20,8 @@ export class Surface {
       const p = g.attributes.position.array
       const index = g.index?.array
       const count = index ? index.length : p.length / 3
-      for (let i = 0; i < count; i += 3) {
+      // Lights are single points, so there can be one or two left over.
+      for (let i = 0; i + 2 < count; i += 3) {
         const at = all.length
         for (let k = 0; k < 3; k++)
           for (let c = 0; c < 3; c++) all.push(p[(index ? index[i + k] : i + k) * 3 + c])
