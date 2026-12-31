@@ -241,7 +241,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
       const { x, z, face } = put(mode, poseAt(PLACES[mode], 0))
       walkTo(x, z, face, mode, now)
     } else if (mode === 'leave') {
-      walkTo(...at.door.before, at.door.face, 'leave', now)
+      walkTo(...(at.door.wait ?? at.door.before), at.door.face, 'leave', now)
     } else if (mode === 'walk') {
       const others = layout.spots.filter(
         (s) => Math.hypot(s.x - root.position.x, s.z - root.position.z) > 0.4,
@@ -283,7 +283,10 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
       reach: PLANT.reach * (size / PLANT.size),
     }
   }
-  /** Goes out by a door. `gone` is called when it is through. */
+  /**
+   * Goes out by a door. `gone` is called when it is through. A door with somewhere to `wait` is
+   * opened from there, and `isOpen` says when that is done.
+   */
   function leave(door, now) {
     if (at.mode === 'leave' || at.mode === 'arrive') return
     at.door = door
@@ -399,6 +402,9 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
         at.next = now + 4
         if (next !== 'idle') set(next, now)
       }
+    } else if (at.mode === 'leave' && at.door.wait && !at.door.isOpen()) {
+      // It waits for the door, out of its way.
+      at.want = at.door.face
     } else if (at.mode === 'walk' || at.mode === 'leave' || at.mode === 'arrive') {
       const [x, z, y = 0] = at.path[0]
       const [dx, dz] = [x - root.position.x, z - root.position.z]
@@ -417,7 +423,8 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
           if (PLACES[then]) settle(then, now)
           else enter(then ?? 'idle', now)
           if (came) at.next = now + 0.2
-          if (then === 'leave') at.path = [...at.door.through]
+          if (then === 'leave')
+            at.path = [...(at.door.wait ? [at.door.before] : []), ...at.door.through]
         }
       } else {
         at.want = Math.atan2(dx, dz)

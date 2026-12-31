@@ -140,6 +140,8 @@ export function makeRoom(
   let here = rooms[0]
   let house = houseOf(rooms.map(({ room }) => room))
   const placeOf = (one) => house.at.get(one.room)
+  const doorOf = ({ has }, { thing }) => has.doors?.find((door) => door.thing === thing)
+  const ways = new WeakMap()
   function build(one) {
     if (one.stage) return one.stage
     // Each room keeps shadows of its own, and there can be many rooms.
@@ -150,7 +152,33 @@ export function makeRoom(
     one.footing.position.y = 0.027
     one.footing.renderOrder = 2
     thin(one.stage.scene, LEVELS[level].fur)
+    for (const door of one.layout.doors) doorOf(one.stage, door)?.hang(hanging(one, door).side)
     return one.stage
+  }
+  /**
+   * How a door hangs, which has to be the same from both of its rooms: the side its hinges are on,
+   * and where to stand in this room to open it. There is nowhere if something would be in its way,
+   * and then it opens in to the next room.
+   */
+  function hanging(one, door) {
+    if (ways.has(door)) return ways.get(door)
+    const there = rooms.find(({ name }) => name === door.to)
+    const back = there.layout.doors.find((d) => d.to === one.name && d.thing.is === 'door')
+    const ends = [{ of: one, door, sign: 1 }]
+    if (back) ends.push({ of: there, door: back, sign: -1 })
+    // The same answer from either room
+    ends.sort((a, b) => rooms.indexOf(a.of) - rooms.indexOf(b.of))
+    const cost = (side) =>
+      ends.reduce((sum, { door: d, sign }) => {
+        // From where the room is seen, a door on this side does not hide its doorway.
+        const best = d.thing.wall === 'left' ? 1 : -1
+        return sum + (d.pull(side * sign) ? 0 : 4) + (side * sign === best ? 0 : 1)
+      }, 0)
+    const first = ends[0].sign
+    const side = cost(first) <= cost(-first) ? first : -first
+    const way = { side, wait: door.pull(side) }
+    ways.set(door, way)
+    return way
   }
   /** The door to go through first, on the way to another room. */
   function doorTo(there) {
@@ -260,7 +288,12 @@ export function makeRoom(
       return resident.jump(mode, now)
     }
     const door = doorTo(there)
-    resident.leave(door, now)
+    if (door.thing.is === 'door' && !door.thing.open) {
+      const it = doorOf(stage, door)
+      const { wait } = hanging(here, door)
+      if (it.open < 0.01) it.inward = !!wait
+      resident.leave({ ...door, wait, isOpen: () => it.open > 0.93 }, now)
+    } else resident.leave(door, now)
     // If it cannot be, it is made ready as the door opens.
     if (playing) prepare(rooms.find(({ name }) => name === door.to)).catch(() => {})
   }
@@ -332,8 +365,8 @@ export function makeRoom(
     stage.confetti.clear()
     for (const puff of stage.has.steam ?? []) puff.visible = false
     for (const run of stage.has.run ?? []) run(now, { bathing: 0, washing: false })
-    for (const { thing } of layout.doors)
-      stage.has.doors?.find((door) => door.thing === thing)?.swing(0)
+    // In the whole house it can still be seen, and closes by itself.
+    if (!whole) for (const door of layout.doors) doorOf(stage, door)?.swing(0)
   }
   // Going through a door: the picture fades out near one door and in again near the other.
   const FADE = 0.38
@@ -350,9 +383,10 @@ export function makeRoom(
       if (fade === 1) {
         const { to, from } = through
         const back = to.layout.doors.find((d) => d.to === from)
+        const out = resident.door
         enter(to, back)
-        // It comes in through a door that is open already.
-        stage.has.doors?.find((door) => door.thing === back.thing)?.swing(1)
+        // It comes in through a door that is open already, on the side that it was opened from.
+        if (back.thing.is === 'door') doorOf(stage, back)?.swing(1, !out.wait)
         if (whole) return void (fade = 0)
         focus.set(back.before[0], 1, back.before[1])
         push = 1
@@ -582,6 +616,8 @@ export function makeRoom(
     one.stage.light(time, by(2.6), { lamp, power: 0 })
     one.stage.curtains(closed, by(3))
     one.stage.outside.move(now, dt)
+    for (const door of one.stage.has.doors ?? [])
+      if (door.open) door.swing(door.open * (1 - by(3.2)))
     for (const { pet } of one.stage.has.pets ?? []) pet.update(now, dt)
     for (const run of one.stage.has.run ?? []) run(now, { bathing: 0, washing: false })
     one.frame = frames
@@ -719,12 +755,11 @@ export function makeRoom(
         door.thing.z - resident.root.position.z,
       )
       const bound = errand || passing
-      const open =
-        bound && far < (passing ? 1.1 : 0.95) && resident.door?.to === door.thing.to
-          ? 1
-          : passing && far < 0.75
-            ? 1
-            : 0
+      const mine = resident.door?.to === door.thing.to
+      let open = (bound && mine && far < (passing ? 1.1 : 0.95)) || (passing && far < 0.75)
+      // One that opens in to the room does so when it is out of the way, and stays open until it is again.
+      if (door.inward)
+        open = (resident.mode === 'leave' && mine) || (door.open > 0.02 && far < 1.25)
       door.swing(door.open + (open - door.open) * (dt ? 1 - Math.exp(-dt * 3.2) : 1))
     }
     if (resident.mode === 'leave') {

@@ -375,12 +375,16 @@ export function addMore(make, o) {
       add(block(wide + 0.1, 0.07, 0.24, 0.012), frame, [0, high - 1 + 0.02, -0.08], it)
       // The sill, as neither floor goes under the wall
       add(block(wide, 0.04, 0.24, 0.008), oak, [0, -1.014, -0.1], it)
-      // It is hung on the far side of the wall and swings away, so it is never in anybody's way. An
-      // open doorway has none.
+      // It hangs in the middle of the wall, so it is in the same place from both rooms. An open
+      // doorway has none.
+      const hung = new THREE.Group()
       const leaf = new THREE.Group()
-      leaf.position.set(-wide / 2 + 0.02, 0, -0.155)
-      if (!t.open) it.add(leaf)
-      const panel = paintOf(t, mat({ color: '#c98a5a', roughness: 0.6 }))
+      hung.add(leaf)
+      if (!t.open) it.add(hung)
+      const panel = paintOf(t, mat({ color: '#c98a5a', roughness: 0.6 })).clone()
+      const metal = brass.clone()
+      const parts = [panel, metal]
+      for (const part of parts) Object.assign(part, { stencilWrite: true, stencilRef: 8 })
       const across = wide / 2 - 0.02
       add(block(wide - 0.05, high - 0.02, 0.045, 0.01), panel, [across, 0, 0], leaf)
       for (const [y, h] of [
@@ -391,9 +395,9 @@ export function addMore(make, o) {
           add(block(wide - 0.3, h, 0.014, 0.012), panel, [across, y, s * 0.025], leaf)
       for (const s of [-1, 1]) {
         const knob = [across + 0.35, -0.12, s * 0.05]
-        add(new THREE.SphereGeometry(0.03, 18, 12), brass, knob, leaf)
+        add(new THREE.SphereGeometry(0.03, 18, 12), metal, knob, leaf)
       }
-      for (const y of [-0.7, 0.7]) add(rod(0.014, 0.1), brass, [-0.004, y, -0.022], leaf)
+      for (const y of [-0.7, 0.7]) add(rod(0.014, 0.1), metal, [-0.004, y, -0.022], leaf)
       leaf.traverse((m) => moves.add(m))
       // The sun does not shine in from another room, or on a door that is open.
       const dim = new THREE.MeshBasicMaterial({
@@ -419,8 +423,9 @@ export function addMore(make, o) {
         stencilRef: 8,
         stencilZPass: THREE.ReplaceStencilOp,
       })
-      sheet(wide, high, mask, [0, 0, 0])
-      passage.children[0].renderOrder = -2
+      const hole = add(new THREE.PlaneGeometry(wide, high), mask, [0, 0, 0], it)
+      hole.renderOrder = -2
+      moves.add(hole)
       sheet(wide, high, hall, [0, 0, back - long])
       for (const s of [-1, 1])
         sheet(long, high, hall, [(s * wide) / 2, 0, back - long / 2], [0, (-s * Math.PI) / 2, 0])
@@ -437,11 +442,25 @@ export function addMore(make, o) {
         passage,
         place: it,
         open: 0,
-        swing(amount) {
+        /** Whether it opens in to this room, and not away from it. */
+        inward: false,
+        side: -1,
+        /** Puts its hinges on the left, -1, or on the right, 1, as seen from this room. */
+        hang(side) {
+          this.side = side
+          hung.position.set(side * (wide / 2 - 0.02), 0, -0.09)
+          leaf.rotation.y = side > 0 ? Math.PI : 0
+        },
+        swing(amount, inward = this.inward) {
           this.open = amount
-          leaf.rotation.y = amount * 1.7
+          this.inward = inward
+          hung.rotation.y = amount * 1.52 * this.side * (inward ? 1 : -1)
+          // One that is open in the next room is only seen through the doorway.
+          const how = inward ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc
+          for (const part of parts) part.stencilFunc = how
         },
       })
+      has.doors.at(-1).hang(-1)
       if (t.to) touch(`door:${t.to}`, it, 0)
     },
     made(t, it) {

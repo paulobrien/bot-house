@@ -1,6 +1,6 @@
 import { HABITS, SAME } from './habits.js'
 import { CHAIR, PLACES } from './places.js'
-import { HIGH, KINDS, isFlat } from './things.js'
+import { DOOR, HIGH, KINDS, isFlat } from './things.js'
 
 // Where everything in a room is, and how to walk about in it. Nothing here draws.
 
@@ -479,12 +479,39 @@ function arrange(room) {
       if (options.some((o) => reach(o.start))) offer('gaze', t, options)
     }
   }
+  /**
+   * Where to stand to open a door towards oneself, out of its way. `side` is where its hinges are,
+   * as seen from this room: -1 for the left. Nothing if something is in the way of the door.
+   */
+  function pull(t, side) {
+    const hinge = (side * DOOR.wide) / 2
+    for (let far = 0.15; far < DOOR.wide; far += 0.1)
+      for (let turn = 0; turn <= 90; turn += 15) {
+        const a = (turn * Math.PI) / 180
+        const p = front2(t, far * Math.sin(a), hinge - side * far * Math.cos(a))
+        if (edges.some((edge) => edge(...p) < 0.02)) return undefined
+      }
+    const before = front2(t, 0.55)
+    return [
+      [0, 1.3],
+      [-0.25, 1.15],
+      [-0.5, 1],
+      [0, 1.5],
+    ]
+      .map(([across, far]) => front2(t, far, across * side))
+      .find((p) => reach(p) && isClear(p, before))
+  }
   const doors = room.things
     .filter((t) => t.to)
     .map((t) => {
       const way = { thing: t, to: t.to, face: t.angle + Math.PI }
       if (t.is === 'door')
-        return { ...way, before: front2(t, 0.55), through: [[...front2(t, -0.42), 0]] }
+        return {
+          ...way,
+          before: front2(t, 0.55),
+          through: [[...front2(t, -0.42), 0]],
+          pull: (side) => pull(t, side),
+        }
       // Up or down the first half of the flight
       const [foot, far] = [t.size[1] / 2, t.size[1] * 0.5]
       return {

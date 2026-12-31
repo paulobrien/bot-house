@@ -681,3 +681,28 @@ test('says when something stands in front of a door that opens', () => {
   assert.doesNotMatch(notes(machine, { is: 'plant', at: [3.35, 4], high: 0.8 }), front)
   assert.doesNotMatch(notes(machine, { is: 'dog', at: [1.1, 4] }), /in front of the door/)
 })
+
+test('opens a door towards whoever is there, unless something is in its way', () => {
+  const pull = (side, ...things) => {
+    const door = { is: 'door', wall: 'back', at: [3, 0], to: 'B' }
+    const back = { is: 'door', wall: 'left', at: [2, 0], to: 'A' }
+    const { home, problems } = readHome({
+      format: HOME_FORMAT,
+      rooms: [
+        { name: 'A', size: [6, 6], things: [door, ...things] },
+        { name: 'B', things: [back, { is: 'desk', at: [3, 3] }] },
+      ],
+    })
+    assert.deepEqual(problems, [])
+    return layoutOf(home.rooms[0]).doors[0].pull(side)
+  }
+  for (const side of [-1, 1]) {
+    const [x, z] = pull(side)
+    // Out of reach of the door
+    assert.ok(Math.hypot(x - side * 0.475, z + 3) > 1.25, `${x}, ${z}`)
+  }
+  const near = { is: 'plant', at: [3.75, 0.9], high: 0.8 }
+  assert.ok(pull(-1, near), 'beside where it swings')
+  const under = { is: 'plant', at: [2.6, 0.9], high: 0.8 }
+  assert.equal(pull(-1, under), undefined)
+})

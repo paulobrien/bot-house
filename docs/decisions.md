@@ -66,7 +66,7 @@ The view of the whole house is not a second model. Each room is drawn where it s
 
 What is seen through a doorway is worked out from the two doors, and not from where the rooms stand. The next room is drawn first, from where the camera would be if the two were joined at that doorway, and the room itself is drawn over it. It then looks right whichever walls the doors are in. A device that is slow enough sees a bit of passage instead.
 
-A door swings away from the room that is seen, whichever side that is. So nothing has to be kept clear for it, and files from before doors had hinges are still right.
+A door is opened towards whoever is going through it, and hangs on the same hinges from both of its rooms, so it is on the same side of the wall when the picture changes from one room to the next. Which side the hinges are on is worked out from the furniture. If something would be in its way, it opens in to the next room instead. So nothing has to be kept clear for it, and files from before doors had hinges are still right.
 
 Stairs are the only way between levels, and take up a hole in the floor above. The file does not have to say which way they go: the levels do.
 
