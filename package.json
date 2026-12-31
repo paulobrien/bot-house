@@ -2,7 +2,7 @@
   "name": "muse-room",
   "version": "0.1.0",
   "private": true,
-  "description": "A small 3D room in the browser, for a character that your own AI assistant can design",
+  "description": "A small 3D house in the browser, for a character to live in. Your own AI assistant can design the character, and make the rooms from your photos.",
   "license": "MIT",
   "type": "module",
   "engines": {
