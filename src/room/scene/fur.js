@@ -52,17 +52,18 @@ export function fur(
     geometry.morphTargetsRelative = true
   }
   const last = { value: shells - 1 }
-  // Without this, shapes with different settings would share one program.
+  const uniforms = { uLast: last, uLength: { value: length }, uFine: { value: fine } }
+  // Without this, shapes with different settings would share one program. Making one is slow, so all
+  // that can be a number that is given to it is.
   material.customProgramCacheKey = () =>
-    `fur ${length} ${fine} ${face ? Object.values(face).join() : ''} ${hides} ${folds}`
+    `fur ${face ? Object.values(face).join() : ''} ${hides} ${folds}`
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = furUniforms.uTime
-    shader.uniforms.uLast = last
+    Object.assign(shader.uniforms, furUniforms, uniforms)
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        uniform float uTime; uniform float uLast; varying float vH; varying vec3 vP;${hides ? ' attribute vec2 hide; varying vec2 vHide;' : ''}`,
+        uniform float uTime; uniform float uLast; uniform float uLength; varying float vH; varying vec3 vP;${hides ? ' attribute vec2 hide; varying vec2 vHide;' : ''}`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -70,13 +71,13 @@ export function fur(
         vH = float(gl_InstanceID) / uLast;
         vP = position;
         vec3 lean = vec3(sin(uTime * 1.3 + position.y * 7.0) * .12, -.55, cos(uTime * 1.1 + position.x * 6.0) * .1);
-        vec3 transformed = position + (${folds ? 'objectNormal' : 'normal'} * vH + lean * vH * vH) * ${n(length)};`,
+        vec3 transformed = position + (${folds ? 'objectNormal' : 'normal'} * vH + lean * vH * vH) * uLength;`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying float vH; varying vec3 vP;${hides ? ' varying vec2 vHide;' : ''}
+        uniform float uFine; varying float vH; varying vec3 vP;${hides ? ' varying vec2 vHide;' : ''}
         vec3 hash3(vec3 p) {
           p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33);
           return fract((p.xxy + p.yxx) * p.zyx);
@@ -95,7 +96,7 @@ export function fur(
             : ''
         }
         ${hides ? 'if (vHide.y > .5 || (vH > 0.0 && vHide.x > .5)) discard;' : ''}
-        vec3 q = vP * ${n(fine)};
+        vec3 q = vP * uFine;
         vec3 id = floor(q);
         vec3 r = hash3(id + 7.0);
         float d = length(fract(q) - .5 - (r - .5) * .5);

@@ -16,6 +16,7 @@ import { DECOR } from './decor.js'
 import { EDGE } from './bed.js'
 import { readHome, usualHome } from './home.js'
 import { layoutOf } from './plan.js'
+import { later } from './paint.js'
 import { makeStage } from './stage.js'
 
 export { DECOR } from './decor.js'
@@ -40,6 +41,8 @@ const LEVELS = [
 const NO_VIEW = 3
 /** After slow frames that last this long together, more or less in a row, it goes down one. */
 const SLOW_MS = 3000
+/** How long it paints for at a time, when a room is got ready while another is on show. */
+const PAINT_MS = 8
 /** The most that one frame counts for, as a page that was away for a while is not slow. */
 const MOST_MS = 1000
 // How far off, beside the usual distance
@@ -142,18 +145,35 @@ export function makeRoom(
   const placeOf = (one) => house.at.get(one.room)
   const doorOf = ({ has }, { thing }) => has.doors?.find((door) => door.thing === thing)
   const ways = new WeakMap()
-  function build(one) {
-    if (one.stage) return one.stage
+  /** With `slowly`, its pictures are left for `paintSome`. Anyone else has it finished at once. */
+  function build(one, slowly = false) {
+    if (!slowly) one.ready = true
+    if (one.stage) {
+      if (!slowly) paintSome(one, Infinity)
+      return one.stage
+    }
     // Each room keeps shadows of its own, and there can be many rooms.
-    one.stage = makeStage(renderer, clock, one.room, environment, {
-      shadows: rooms.length > 1 && level > 0 ? 1024 : 2048,
-    })
+    const shadows = rooms.length > 1 && level > 0 ? 1024 : 2048
+    ;[one.stage, one.pictures] = later(() =>
+      makeStage(renderer, clock, one.room, environment, { shadows }),
+    )
+    if (!slowly) paintSome(one, Infinity)
     one.footing = one.stage.under(0, 0, 1.05, 0.95, 0.5)
     one.footing.position.y = 0.027
     one.footing.renderOrder = 2
     thin(one.stage.scene, LEVELS[level].fur)
     for (const door of one.layout.doors) doorOf(one.stage, door)?.hang(hanging(one, door).side)
     return one.stage
+  }
+  /** Paints what a room still needs, for about this many milliseconds. True once there is no more. */
+  function paintSome(one, most) {
+    const until = performance.now() + most
+    for (const picture of one.pictures) {
+      picture()
+      one.pictures.delete(picture)
+      if (performance.now() > until) break
+    }
+    return one.pictures.size === 0
   }
   /**
    * How a door hangs, which has to be the same from both of its rooms: the side its hinges are on,
@@ -297,7 +317,7 @@ export function makeRoom(
       resident.leave({ ...door, wait: waits, isOpen: () => it.open > 0.93 }, now)
     } else resident.leave(door, now)
     // If it cannot be, it is made ready as the door opens.
-    if (playing) prepare(rooms.find(({ name }) => name === door.to)).catch(() => {})
+    if (playing) prepare(rooms.find(({ name }) => name === door.to))
   }
   /** Puts other rooms in place of these, and carries on with the day in them. */
   function refurnish(home) {
@@ -313,7 +333,11 @@ export function makeRoom(
     rooms = next
     house = houseOf(rooms.map(({ room }) => room))
     enter(rooms[0], null)
-    for (const { stage } of old) if (stage) clear(stage.scene)
+    for (const { stage } of old) {
+      // What a game has taken the place of is not in the room to be found.
+      stage?.play(false, now)
+      if (stage) clear(stage.scene)
+    }
     settleIn(settle())
     still()
     // Whoever is told may ask for these rooms again, so they have to be in place, and be kept.
@@ -602,9 +626,10 @@ export function makeRoom(
     tell()
   }
   /** Builds a room that nobody is in, if it is not there yet. */
-  function furnishEmpty(one) {
-    if (one.stage) return
-    build(one)
+  function furnishEmpty(one, slowly) {
+    const there = one.stage
+    build(one, slowly)
+    if (there) return
     tidy(one)
     one.stage.outside.set(seenOutside)
     one.stage.pinUp(pinned)
@@ -627,25 +652,42 @@ export function makeRoom(
     one.stale = dt ? Math.max(0, (one.stale ?? 0) - dt) : 0
   }
   /**
-   * Gets a room ready to be seen while it walks to the door, a little at a time. The graphics card
-   * would otherwise stop everything for a second as the door opens.
+   * Gets a room ready to be seen while another is on show, a little at a time. Building, painting
+   * and the graphics card would otherwise stop everything for a second as it is first drawn.
    */
-  async function prepare(one) {
-    if (one.stage) return
-    furnishEmpty(one)
+  function prepare(one) {
+    if (one.ready) return
+    one.preparing ??= getReady(one)
+      // What is left is done when it is first drawn.
+      .catch(() => {
+        if (one.stage) paintSome(one, Infinity)
+        one.ready = !!one.stage
+      })
+      .finally(() => (one.preparing = null))
+  }
+  async function getReady(one) {
+    const aside = () => gone || !playing || one.ready || !rooms.includes(one)
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    furnishEmpty(one, true)
     const { scene } = one.stage
-    await renderer.compileAsync(scene, camera)
-    if (gone || !playing) return
+    do {
+      await frame()
+      // Whoever needs it now has painted the rest, or will.
+      if (aside()) return
+    } while (!paintSome(one, PAINT_MS))
     const pictures = new Set()
     scene.traverse(({ material }) => {
       for (const { map } of [material ?? []].flat()) if (map) pictures.add(map)
     })
+    // The lights that are on decide what the graphics card needs.
+    carryOn(one, 0)
+    await renderer.compileAsync(scene, camera)
     for (const picture of pictures) {
-      await new Promise((done) => requestAnimationFrame(done))
-      // What is left is done when it is first drawn.
-      if (gone || !playing || !rooms.includes(one)) return
+      if (aside()) return
       renderer.initTexture(picture)
+      await frame()
     }
+    one.ready = true
   }
   const look = makeDoorway(renderer)
   /** What is behind a door that is open, or opening: the room, and the door that leads back. Null if nothing is drawn there. */
@@ -655,6 +697,8 @@ export function makeRoom(
     if (whole && thing.wall === 'left' && house.beside.has(one.room)) return null
     const there = rooms.find((r) => r.name === thing.to)
     const back = there?.layout.doors.find((d) => d.to === one.name && d.thing.is === 'door')
+    // The whole house appears a room at a time, and the doors to those to come wait for them.
+    if (whole && playing && !there?.ready) return null
     return back ? { there, back: back.thing } : null
   }
   /** Whether the shadows in a room have to be drawn again. They are kept until they are. */
@@ -689,24 +733,27 @@ export function makeRoom(
     renderer.clear()
     const from = placeOf(here)
     eye.copy(camera.position)
-    // One more each time, so that the page does not stop while they are all built.
+    // They appear one after another, so that the page does not stop while they are all built.
     for (const one of rooms) {
-      if (one.stage) continue
-      furnishEmpty(one)
-      if (playing) break
+      if (one.ready) continue
+      if (!playing) furnishEmpty(one)
+      else {
+        prepare(one)
+        break
+      }
     }
-    for (const one of rooms) if (one.stage && one !== here) carryOn(one, dt)
+    for (const one of rooms) if (one.ready && one !== here) carryOn(one, dt)
     const seeFrom = (one) => {
       camera.position.copy(eye).add(from).sub(placeOf(one))
       camera.updateMatrixWorld()
     }
     for (const one of rooms) {
-      if (!one.stage) continue
+      if (!one.ready) continue
       seeFrom(one)
       lookThrough(one, dt)
     }
     for (const one of rooms) {
-      if (!one.stage) continue
+      if (!one.ready) continue
       seeFrom(one)
       const doors = house.beside.has(one.room) ? (one.stage.has.doors ?? []) : []
       for (const { thing, passage } of doors) if (thing.wall === 'left') passage.visible = false
@@ -1263,6 +1310,8 @@ export function makeRoom(
   watch.observe(holder)
   lookOut()
   settleIn(settle())
+  // The room that it began with is built, but has never been drawn if it is in another.
+  for (const one of rooms) if (one !== here) one.ready = false
   if (view?.whole) {
     size()
     // It does not know its own angles until it has been asked to look.

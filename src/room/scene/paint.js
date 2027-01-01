@@ -7,13 +7,49 @@ export const random = () => {
   return seed / 2147483647
 }
 
-export function paint(width, height, draw, { repeat, data = false } = {}) {
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')
-  draw(context, width, height)
-  const texture = new THREE.CanvasTexture(canvas)
+/** The pictures that are still to be painted, while `later` runs. */
+let waiting = null
+/** Runs something that makes pictures, and gives what it returns and how to paint each of them. */
+export function later(make) {
+  const before = waiting
+  waiting = new Set()
+  try {
+    return [make(), waiting]
+  } finally {
+    waiting = before
+  }
+}
+
+/** Pictures that can be used again, by what they are of. They go once nothing uses them. */
+const known = new Map()
+
+/** With `same`, which says all that it depends on, one that is in use already is used again. */
+export function paint(width, height, draw, { repeat, data = false, same } = {}) {
+  let made = same && known.get(same)?.deref()
+  if (!made) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    made = { source: new THREE.TextureSource(canvas), fresh: true }
+    const once = made
+    made.paint = () => {
+      if (once.fresh) draw(context, width, height)
+      once.fresh = false
+    }
+    made.again = () => {
+      draw(context, width, height)
+      once.fresh = false
+    }
+    if (same) known.set(same, new WeakRef(made))
+  }
+  if (!waiting) made.paint()
+  else if (made.fresh) waiting.add(made.paint)
+  const texture = new THREE.CanvasTexture(made.source.data)
+  // The graphics card keeps one copy for all that share this.
+  texture.source = made.source
+  texture.needsUpdate = true
+  texture.made = made
   if (!data) texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
   if (repeat) {
@@ -21,17 +57,41 @@ export function paint(width, height, draw, { repeat, data = false } = {}) {
     texture.repeat.set(...repeat)
   }
   texture.redraw = () => {
-    draw(context, width, height)
+    made.again()
     texture.needsUpdate = true
   }
   return texture
 }
 
+/** Changing the colour of a canvas is slow, so what is scattered over it is sorted into this many. */
+const SHADES = 24
+/** Draws many small things in two colours, each as strong as chance has it, a shade at a time. */
+function scatter(count, amount, [light, dark], one, draw) {
+  const shades = Array.from({ length: SHADES * 2 }, () => [])
+  for (let i = 0; i < count; i++) one(shades)
+  for (const [i, list] of shades.entries())
+    if (list.length > 0)
+      draw(`rgba(${i < SHADES ? light : dark},${(((i % SHADES) + 0.5) / SHADES) * amount})`, list)
+}
+const shadeOf = () => (random() > 0.5 ? 0 : SHADES)
+
 export const grain = (c, w, h, amount, count) => {
-  for (let i = 0; i < count; i++) {
-    c.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '0,0,0'},${random() * amount})`
-    c.fillRect(random() * w, random() * h, 1 + random() * 2, 1 + random() * 2)
-  }
+  scatter(
+    count,
+    amount,
+    ['255,255,255', '0,0,0'],
+    (shades) =>
+      shades[shadeOf() + Math.floor(random() * SHADES)].push([
+        random() * w,
+        random() * h,
+        1 + random() * 2,
+        1 + random() * 2,
+      ]),
+    (colour, list) => {
+      c.fillStyle = colour
+      for (const speck of list) c.fillRect(...speck)
+    },
+  )
 }
 
 function strands(c, x, y, w, h, tone, count) {
@@ -59,55 +119,70 @@ function strands(c, x, y, w, h, tone, count) {
 }
 
 export const floor = () =>
-  paint(2048, 2048, (c, w, h) => {
-    const rows = 16
-    const tall = h / rows
-    for (let row = 0; row < rows; row++) {
-      let x = -random() * 500
-      while (x < w) {
-        const long = 420 + random() * 380
-        const l = 56 + random() * 11
-        c.fillStyle = `hsl(${27 + random() * 5} ${38 + random() * 9}% ${l}%)`
-        c.fillRect(x, row * tall, long, tall)
-        strands(c, x, row * tall, long, tall, '96,56,24', 26)
-        c.fillStyle = 'rgba(60,32,14,.55)'
-        c.fillRect(x, row * tall, 2.5, tall)
-        x += long
+  paint(
+    2048,
+    2048,
+    (c, w, h) => {
+      const rows = 16
+      const tall = h / rows
+      for (let row = 0; row < rows; row++) {
+        let x = -random() * 500
+        while (x < w) {
+          const long = 420 + random() * 380
+          const l = 56 + random() * 11
+          c.fillStyle = `hsl(${27 + random() * 5} ${38 + random() * 9}% ${l}%)`
+          c.fillRect(x, row * tall, long, tall)
+          strands(c, x, row * tall, long, tall, '96,56,24', 26)
+          c.fillStyle = 'rgba(60,32,14,.55)'
+          c.fillRect(x, row * tall, 2.5, tall)
+          x += long
+        }
+        c.fillStyle = 'rgba(60,32,14,.5)'
+        c.fillRect(0, row * tall, w, 2.5)
+        c.fillStyle = 'rgba(255,235,205,.16)'
+        c.fillRect(0, row * tall + 2.5, w, 1.5)
       }
-      c.fillStyle = 'rgba(60,32,14,.5)'
-      c.fillRect(0, row * tall, w, 2.5)
-      c.fillStyle = 'rgba(255,235,205,.16)'
-      c.fillRect(0, row * tall + 2.5, w, 1.5)
-    }
-  })
+    },
+    { same: 'floor' },
+  )
 
 export const wood = (hue = 27, light = 42) =>
-  paint(512, 256, (c, w, h) => {
-    c.fillStyle = `hsl(${hue} 42% ${light}%)`
-    c.fillRect(0, 0, w, h)
-    strands(c, 0, 0, w, h, '50,24,8', 130)
-    strands(c, 0, 0, w, h, '255,214,160', 40)
-  })
+  paint(
+    512,
+    256,
+    (c, w, h) => {
+      c.fillStyle = `hsl(${hue} 42% ${light}%)`
+      c.fillRect(0, 0, w, h)
+      strands(c, 0, 0, w, h, '50,24,8', 130)
+      strands(c, 0, 0, w, h, '255,214,160', 40)
+    },
+    { same: `wood ${hue} ${light}` },
+  )
 
 /** `colour` gives the colour to use, each time it is drawn. */
 export const plaster = (colour) =>
-  paint(1024, 1024, (c, w, h) => {
-    c.fillStyle = colour()
-    const pale = parseInt(colour().slice(1, 3), 16) > 0xd0
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 260; i++) {
-      const [x, y, r] = [random() * w, random() * h, 40 + random() * 120]
-      const g = c.createRadialGradient(x, y, 0, x, y, r)
-      g.addColorStop(
-        0,
-        `rgba(${random() > 0.5 ? '255,255,255' : '40,50,40'},${pale ? 0.014 : 0.03})`,
-      )
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      c.fillStyle = g
-      c.fillRect(x - r, y - r, r * 2, r * 2)
-    }
-    grain(c, w, h, 0.05, 22000)
-  })
+  paint(
+    1024,
+    1024,
+    (c, w, h) => {
+      c.fillStyle = colour()
+      const pale = parseInt(colour().slice(1, 3), 16) > 0xd0
+      c.fillRect(0, 0, w, h)
+      for (let i = 0; i < 260; i++) {
+        const [x, y, r] = [random() * w, random() * h, 40 + random() * 120]
+        const g = c.createRadialGradient(x, y, 0, x, y, r)
+        g.addColorStop(
+          0,
+          `rgba(${random() > 0.5 ? '255,255,255' : '40,50,40'},${pale ? 0.014 : 0.03})`,
+        )
+        g.addColorStop(1, 'rgba(0,0,0,0)')
+        c.fillStyle = g
+        c.fillRect(x - r, y - r, r * 2, r * 2)
+      }
+      grain(c, w, h, 0.05, 22000)
+    },
+    { same: `plaster ${colour()}` },
+  )
 
 /** How many metres of wall one square of wallpaper covers before it repeats. */
 export const PAPER = 1.2
@@ -258,7 +333,7 @@ export const wallpaper = (kind, colour, second) =>
       PAPERS[kind](c, w, other, colour)
       grain(c, w, h, 0.04, 14000)
     },
-    { repeat: [1, 1] },
+    { repeat: [1, 1], same: `wallpaper ${kind} ${colour} ${second}` },
   )
 
 export const weave = (colour, repeat) =>
@@ -278,29 +353,46 @@ export const weave = (colour, repeat) =>
         }
       }
     },
-    { repeat },
+    { repeat, same: `weave ${colour}` },
   )
 
-/** `draw` gives the pattern, which this makes look woven. */
-export const rug = (draw) =>
-  paint(1024, 1024, (c, w) => {
-    const m = w / 2
-    c.fillStyle = '#e9dcc3'
-    c.fillRect(0, 0, w, w)
-    c.save()
-    draw(c, w)
-    c.restore()
-    for (let i = 0; i < 26000; i++) {
-      const a = random() * 7
-      const r = Math.sqrt(random()) * 512
-      const [x, y] = [m + Math.cos(a) * r, m + Math.sin(a) * r]
-      c.strokeStyle = `rgba(${random() > 0.5 ? '255,250,235' : '60,40,25'},${random() * 0.16})`
-      c.beginPath()
-      c.moveTo(x, y)
-      c.lineTo(x + random() * 9 - 4, y + random() * 9 - 4)
-      c.stroke()
-    }
-  })
+/** `draw` gives the pattern, which this makes look woven. Each has a name of its own. */
+export const rug = (draw, name) =>
+  paint(
+    1024,
+    1024,
+    (c, w) => {
+      const m = w / 2
+      c.fillStyle = '#e9dcc3'
+      c.fillRect(0, 0, w, w)
+      c.save()
+      draw(c, w)
+      c.restore()
+      scatter(
+        26000,
+        0.16,
+        ['255,250,235', '60,40,25'],
+        (shades) => {
+          const a = random() * 7
+          const r = Math.sqrt(random()) * 512
+          const [x, y] = [m + Math.cos(a) * r, m + Math.sin(a) * r]
+          const shade = shades[shadeOf() + Math.floor(random() * SHADES)]
+          shade.push([x, y, x + random() * 9 - 4, y + random() * 9 - 4])
+        },
+        (colour, list) => {
+          c.strokeStyle = colour
+          // In one go they would not add up where they cross, which hardly any do.
+          c.beginPath()
+          for (const [x, y, toX, toY] of list) {
+            c.moveTo(x, y)
+            c.lineTo(toX, toY)
+          }
+          c.stroke()
+        },
+      )
+    },
+    { same: `rug ${name}` },
+  )
 
 const box = (c, x, y, w, h, r, colour) => {
   c.fillStyle = colour
@@ -459,79 +551,89 @@ export const view = (look, extra) =>
   })
 
 export const soft = () =>
-  paint(256, 256, (c, w) => {
-    const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
-    g.addColorStop(0, 'rgba(0,0,0,1)')
-    g.addColorStop(0.45, 'rgba(0,0,0,.55)')
-    g.addColorStop(1, 'rgba(0,0,0,0)')
-    c.fillStyle = g
-    c.fillRect(0, 0, w, w)
-  })
+  paint(
+    256,
+    256,
+    (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
+      g.addColorStop(0, 'rgba(0,0,0,1)')
+      g.addColorStop(0.45, 'rgba(0,0,0,.55)')
+      g.addColorStop(1, 'rgba(0,0,0,0)')
+      c.fillStyle = g
+      c.fillRect(0, 0, w, w)
+    },
+    { same: 'soft' },
+  )
 
 /** Floors other than the boards of the first room, or boards in another colour. */
 export const flooring = (kind, colour, [wide, deep]) => {
   const across = 2048
   const high = Math.round((across * deep) / wide)
   const metre = across / wide
-  return paint(across, high, (c, w, h) => {
-    const base =
-      colour ??
-      {
-        boards: '#b98556',
-        herringbone: '#c08a52',
-        tiles: '#e6ddcc',
-        carpet: '#b9ab97',
-        plain: '#c9bda9',
-      }[kind]
-    c.fillStyle = base
-    c.fillRect(0, 0, w, h)
-    if (kind === 'boards') {
-      const tall = metre * 0.19
-      for (let y = 0; y < h; y += tall)
-        for (let x = -random() * 500; x < w;) {
-          const long = metre * (1.2 + random())
-          c.fillStyle = `rgba(${random() > 0.5 ? '255,240,220' : '40,20,5'},${random() * 0.13})`
-          c.fillRect(x, y, long, tall)
-          strands(c, x, y, long, tall, '50,28,10', 18)
-          c.fillStyle = 'rgba(40,22,10,.5)'
-          c.fillRect(x, y, 2.5, tall)
-          c.fillRect(x, y, long, 2.5)
-          x += long
+  return paint(
+    across,
+    high,
+    (c, w, h) => {
+      const base =
+        colour ??
+        {
+          boards: '#b98556',
+          herringbone: '#c08a52',
+          tiles: '#e6ddcc',
+          carpet: '#b9ab97',
+          plain: '#c9bda9',
+        }[kind]
+      c.fillStyle = base
+      c.fillRect(0, 0, w, h)
+      if (kind === 'boards') {
+        const tall = metre * 0.19
+        for (let y = 0; y < h; y += tall)
+          for (let x = -random() * 500; x < w;) {
+            const long = metre * (1.2 + random())
+            c.fillStyle = `rgba(${random() > 0.5 ? '255,240,220' : '40,20,5'},${random() * 0.13})`
+            c.fillRect(x, y, long, tall)
+            strands(c, x, y, long, tall, '50,28,10', 18)
+            c.fillStyle = 'rgba(40,22,10,.5)'
+            c.fillRect(x, y, 2.5, tall)
+            c.fillRect(x, y, long, 2.5)
+            x += long
+          }
+      } else if (kind === 'herringbone') {
+        const [long, thin] = [metre * 0.5, metre * 0.1]
+        const step = Math.SQRT2 * thin
+        const block = (x, y, turn) => {
+          c.save()
+          c.translate(x, y)
+          c.rotate(turn)
+          c.fillStyle = `rgba(${random() > 0.5 ? '255,240,220' : '40,20,5'},${0.02 + random() * 0.13})`
+          c.fillRect(0, 0, long, thin)
+          c.strokeStyle = 'rgba(40,22,10,.45)'
+          c.lineWidth = 2
+          c.strokeRect(0, 0, long, thin)
+          c.restore()
         }
-    } else if (kind === 'herringbone') {
-      const [long, thin] = [metre * 0.5, metre * 0.1]
-      const step = Math.SQRT2 * thin
-      const block = (x, y, turn) => {
-        c.save()
-        c.translate(x, y)
-        c.rotate(turn)
-        c.fillStyle = `rgba(${random() > 0.5 ? '255,240,220' : '40,20,5'},${0.02 + random() * 0.13})`
-        c.fillRect(0, 0, long, thin)
-        c.strokeStyle = 'rgba(40,22,10,.45)'
-        c.lineWidth = 2
-        c.strokeRect(0, 0, long, thin)
-        c.restore()
-      }
-      // Two leaning blocks make each row of a column, and the columns stand side by side.
-      const column = long * Math.SQRT2
-      for (let x = -column; x < w + column; x += column)
-        for (let y = -long; y < h + long; y += step) {
-          block(x, y + long / Math.SQRT2, -Math.PI / 4)
-          block(x + column / 2, y, Math.PI / 4)
-        }
-    } else if (kind === 'tiles') {
-      const each = metre * 0.5
-      for (let y = 0; y < h; y += each)
-        for (let x = 0; x < w; x += each) {
-          c.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '70,60,50'},${0.02 + random() * 0.09})`
-          c.fillRect(x, y, each, each)
-          c.strokeStyle = 'rgba(90,80,70,.4)'
-          c.lineWidth = 5
-          c.strokeRect(x, y, each, each)
-        }
-      grain(c, w, h, 0.05, 20000)
-    } else grain(c, w, h, kind === 'carpet' ? 0.2 : 0.05, kind === 'carpet' ? 90000 : 15000)
-  })
+        // Two leaning blocks make each row of a column, and the columns stand side by side.
+        const column = long * Math.SQRT2
+        for (let x = -column; x < w + column; x += column)
+          for (let y = -long; y < h + long; y += step) {
+            block(x, y + long / Math.SQRT2, -Math.PI / 4)
+            block(x + column / 2, y, Math.PI / 4)
+          }
+      } else if (kind === 'tiles') {
+        const each = metre * 0.5
+        for (let y = 0; y < h; y += each)
+          for (let x = 0; x < w; x += each) {
+            c.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '70,60,50'},${0.02 + random() * 0.09})`
+            c.fillRect(x, y, each, each)
+            c.strokeStyle = 'rgba(90,80,70,.4)'
+            c.lineWidth = 5
+            c.strokeRect(x, y, each, each)
+          }
+        grain(c, w, h, 0.05, 20000)
+      } else grain(c, w, h, kind === 'carpet' ? 0.2 : 0.05, kind === 'carpet' ? 90000 : 15000)
+    },
+    { same: `flooring ${kind} ${colour} ${wide} ${deep}` },
+  )
 }
 
 let puffs

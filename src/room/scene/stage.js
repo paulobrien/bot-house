@@ -854,7 +854,10 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
         c.fillStyle = t.colour ?? '#c96f4a'
         c.fillRect(0, 0, size, size)
       }
-      const art = mat({ map: P.rug(RUGS[t.pattern] ?? plain), roughness: 1 })
+      const art = mat({
+        map: P.rug(RUGS[t.pattern] ?? plain, RUGS[t.pattern] ? t.pattern : t.colour),
+        roughness: 1,
+      })
       const edge = mat({ color: t.pattern === 'plain' ? (t.colour ?? '#c96f4a') : '#e0d0b2' })
       if (t.square) {
         const flat = new THREE.PlaneGeometry(w, d)
