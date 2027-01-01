@@ -292,7 +292,9 @@ export function makeRoom(
       const it = doorOf(stage, door)
       const { wait } = hanging(here, door)
       if (it.open < 0.01) it.inward = !!wait
-      resident.leave({ ...door, wait, isOpen: () => it.open > 0.93 }, now)
+      // One that is still closing the other way opens as it is walked up to, so there is no wait.
+      const waits = it.inward ? wait : null
+      resident.leave({ ...door, wait: waits, isOpen: () => it.open > 0.93 }, now)
     } else resident.leave(door, now)
     // If it cannot be, it is made ready as the door opens.
     if (playing) prepare(rooms.find(({ name }) => name === door.to)).catch(() => {})
@@ -621,8 +623,8 @@ export function makeRoom(
     for (const { pet } of one.stage.has.pets ?? []) pet.update(now, dt)
     for (const run of one.stage.has.run ?? []) run(now, { bathing: 0, washing: false })
     one.frame = frames
-    one.old = one.stale > 0 || !dt
-    one.stale = Math.max(0, (one.stale ?? 0) - dt)
+    one.old ||= one.stale > 0 || (!dt && !redrawing)
+    one.stale = dt ? Math.max(0, (one.stale ?? 0) - dt) : 0
   }
   /**
    * Gets a room ready to be seen while it walks to the door, a little at a time. The graphics card
@@ -633,13 +635,15 @@ export function makeRoom(
     furnishEmpty(one)
     const { scene } = one.stage
     await renderer.compileAsync(scene, camera)
+    if (gone || !playing) return
     const pictures = new Set()
     scene.traverse(({ material }) => {
       for (const { map } of [material ?? []].flat()) if (map) pictures.add(map)
     })
     for (const picture of pictures) {
       await new Promise((done) => requestAnimationFrame(done))
-      if (gone || !rooms.includes(one)) return
+      // What is left is done when it is first drawn.
+      if (gone || !playing || !rooms.includes(one)) return
       renderer.initTexture(picture)
     }
   }
@@ -653,6 +657,12 @@ export function makeRoom(
     const back = there?.layout.doors.find((d) => d.to === one.name && d.thing.is === 'door')
     return back ? { there, back: back.thing } : null
   }
+  /** Whether the shadows in a room have to be drawn again. They are kept until they are. */
+  function needsShadows(one) {
+    const { old } = one
+    one.old = false
+    return old
+  }
   /** Draws what can be seen through the doors of a room, before the room itself. */
   function lookThrough(one, dt) {
     for (const door of one.stage.has.doors ?? []) {
@@ -664,8 +674,7 @@ export function makeRoom(
       if (there !== here && there.frame !== frames) carryOn(there, dt)
       const back = there.stage.has.doors.find(({ thing }) => thing === seen.back)
       for (const { place } of [door, back]) place.updateWorldMatrix(true, false)
-      renderer.shadowMap.needsUpdate = there === here || there.old
-      there.old = false
+      renderer.shadowMap.needsUpdate = needsShadows(there)
       there.stage.opposite.visible = true
       look(camera, door.place.matrixWorld, back.place.matrixWorld, there.stage.scene)
       there.stage.opposite.visible = false
@@ -673,11 +682,13 @@ export function makeRoom(
   }
 
   let levelBefore = level
+  const eye = new THREE.Vector3()
   /** Draws all of the rooms as one picture. Each has its own light, so each is drawn by itself, in its place. */
   function drawHouse(dt) {
     renderer.autoClear = false
     renderer.clear()
-    const [from, eye] = [placeOf(here), camera.position.clone()]
+    const from = placeOf(here)
+    eye.copy(camera.position)
     // One more each time, so that the page does not stop while they are all built.
     for (const one of rooms) {
       if (one.stage) continue
@@ -697,16 +708,12 @@ export function makeRoom(
     for (const one of rooms) {
       if (!one.stage) continue
       seeFrom(one)
-      const mine = one === here
-      const doors = (one.stage.has.doors ?? []).filter(
-        ({ thing }) => thing.wall === 'left' && house.beside.has(one.room),
-      )
-      for (const { passage } of doors) passage.visible = false
-      if (!mine) renderer.shadowMap.needsUpdate = one.old
-      else renderer.shadowMap.needsUpdate = !dt || frames % LEVELS[level].shadows === 0
+      const doors = house.beside.has(one.room) ? (one.stage.has.doors ?? []) : []
+      for (const { thing, passage } of doors) if (thing.wall === 'left') passage.visible = false
+      renderer.shadowMap.needsUpdate = needsShadows(one)
       renderer.clearStencil()
       renderer.render(one.stage.scene, camera)
-      for (const { passage } of doors) passage.visible = true
+      for (const { thing, passage } of doors) if (thing.wall === 'left') passage.visible = true
     }
     camera.position.copy(eye)
     camera.updateMatrixWorld()
@@ -804,9 +811,10 @@ export function makeRoom(
       })
     if (steam) {
       steamy += ((resident.mode === 'cook' ? 1 : 0.25) - steamy) * Math.min(1, dt)
+      stage.has.pan.getWorldPosition(tip)
       steam.forEach((puff, i) => {
         const p = (t * 0.32 + i / 4) % 1
-        stage.has.pan.getWorldPosition(puff.position)
+        puff.position.copy(tip)
         puff.position.x += Math.sin(p * 5 + i * 2) * 0.04
         puff.position.y += 0.14 + p * 0.5
         puff.scale.setScalar(0.1 + p * 0.2)
@@ -844,6 +852,8 @@ export function makeRoom(
     turnCamera(dt ? 1 - Math.exp(-dt * 9) : 1)
     controls.update()
     frames++
+    // Turning a still room moves nothing in it.
+    here.old ||= dt ? frames % LEVELS[level].shadows === 0 : !redrawing
     if (whole) drawHouse(dt)
     else {
       renderer.autoClear = false
@@ -852,7 +862,7 @@ export function makeRoom(
       const { toneMappingExposure } = renderer
       lookThrough(here, dt)
       renderer.toneMappingExposure = toneMappingExposure
-      renderer.shadowMap.needsUpdate = !dt || frames % LEVELS[level].shadows === 0
+      renderer.shadowMap.needsUpdate = needsShadows(here)
       renderer.render(stage.scene, camera)
       renderer.autoClear = true
     }
@@ -955,7 +965,7 @@ export function makeRoom(
       lamp = null
       for (const one of rooms) one.stale = 2.5
     }
-    if (whole) for (const one of rooms) one.stage?.tick()
+    if (whole) for (const one of rooms) if (one !== here) one.stage?.tick()
     const moved = now !== part
     time = light
     part = now
@@ -1431,7 +1441,12 @@ export function makeRoom(
       watch.disconnect()
       mosaic.remove()
       controls.dispose()
-      for (const { stage } of rooms) if (stage) clear(stage.scene)
+      look.dispose()
+      for (const { stage } of rooms) {
+        // What a game has taken the place of is not in the room to be found.
+        stage?.play(false, now)
+        if (stage) clear(stage.scene)
+      }
       environment.dispose()
       renderer.dispose()
       // Browsers allow only a few 3D views at once, and are slow to notice that one is finished with.

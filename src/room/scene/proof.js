@@ -75,7 +75,8 @@ export function proofSheet(renderer, character, environment, { cell = 420 } = {}
     fig.show(show)
     for (const { when: times, object, tail } of fig.items)
       object.visible = times.includes(when) && !(lie && tail && !tail.fitsBed)
-    const holding = Boolean(fig.held && fig.heldWhen.includes(when))
+    const holding = fig.inHand.some(({ when: times }) => times.includes(when))
+    for (const { when: times, object } of fig.inHand) object.visible = times.includes(when)
     if (fig.held) fig.held.visible = holding
     lap.visible = Boolean(sit)
     const [left, right] =

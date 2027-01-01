@@ -111,7 +111,7 @@ Every part has these:
 - **Hands** can be the rounded end of the arm. For gloves, mittens or paws in another colour, use `marks` or add a `ball` on `rightArm`.
 - **Tails** go on `body`, as one `sweep` from the body to the tip, starting low at the back. **Put the word `tail` in its name**, and the room bends it: it sways, trails behind when the character walks, and curls round to one side to sit and lie down. So give it the shape it has standing up, and leave out `when`. Things fixed to it, such as a ribbon, use `snap` or have `tail` in their names too, with `tail` first: `tail ribbon`, as a `ribbon tail` is taken for the end of a ribbon. Keep the radius below 0.13, or it is hidden in bed.
 - Put hats, hair, ears, glasses and earrings on `head`, so that they turn with it. If there is no separate head, `head` still works, and is the same as `body`.
-- `held` is something held in front in both hands. It is shown only for `idle` and `walk`, unless you give `when`. Put its middle at about `[0, 0.47, 0.38]`.
+- `held` is something held in front in both hands. It is shown only for `idle` and `walk`, unless you give `when`. Each held part can have times of its own. Put its middle at about `[0, 0.47, 0.38]`.
 - **Animals stand on two legs** here. The front legs are the arms. Give a long nose its own `muzzle` part, hanging ears a flat `sweep`, and pointed ears a `turned` with a small `deep`.
 - **Long robes and dresses** need two versions, or the feet poke through when the character sits. Make the long one with `"when": ["idle", "walk", "wave", "dance"]`, and one that ends at about 0.27 with `"when": ["work", "sleep"]`. Give the legs trousers or tights for it.
 - **For bed**, use `when` to leave out tall hats, belts and anything thick at the front.

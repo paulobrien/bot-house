@@ -92,7 +92,7 @@ export function makeDoorway(renderer) {
 
   const inside = new THREE.Matrix4()
   /** `from` is the door in the room that is seen from `camera`, and `to` the one in `scene`. */
-  return function look(camera, from, to, scene) {
+  function look(camera, from, to, scene) {
     inside.copy(from).invert()
     const part = partOf(from, camera)
     if (!part) return
@@ -110,4 +110,11 @@ export function makeDoorway(renderer) {
     renderer.setScissorTest(false)
     renderer.clear(false, true, true)
   }
+  look.dispose = () => {
+    for (const { geometry, material } of [hole, around]) {
+      geometry.dispose()
+      material.dispose()
+    }
+  }
+  return look
 }

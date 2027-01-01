@@ -16,6 +16,24 @@ export function gameAt(now) {
 const [W, H, SKYLINE] = [384, 240, 112]
 const PINK = '#ff4f9a'
 
+function sunset(c) {
+  const sky = c.createLinearGradient(0, 0, 0, SKYLINE)
+  sky.addColorStop(0, '#3b1c78')
+  sky.addColorStop(0.5, '#e2478f')
+  sky.addColorStop(1, '#ffb45c')
+  return sky
+}
+
+/** Where each leaf of a palm ends, for one that is 1 tall. */
+const LEAVES = [
+  [-0.42, 0.12],
+  [-0.34, -0.12],
+  [-0.08, -0.26],
+  [0.24, -0.18],
+  [0.38, 0.04],
+  [0.26, 0.24],
+  [-0.24, 0.26],
+]
 function palm(c, x, y, size) {
   c.strokeStyle = c.fillStyle = '#2a0f3d'
   c.lineWidth = size * 0.07
@@ -25,15 +43,7 @@ function palm(c, x, y, size) {
   c.quadraticCurveTo(x + size * 0.08, y - size * 0.5, x - size * 0.04, y - size)
   c.stroke()
   c.lineWidth = size * 0.06
-  for (const [dx, dy] of [
-    [-0.42, 0.12],
-    [-0.34, -0.12],
-    [-0.08, -0.26],
-    [0.24, -0.18],
-    [0.38, 0.04],
-    [0.26, 0.24],
-    [-0.24, 0.26],
-  ]) {
+  for (const [dx, dy] of LEAVES) {
     c.beginPath()
     c.moveTo(x - size * 0.04, y - size)
     c.quadraticCurveTo(
@@ -79,19 +89,15 @@ function star(c, x, y, r) {
 
 /**
  * A game for the screen on the desk: a drive along the front of a made-up seaside city at sunset. It is
- * nobody's game, so it has no name on it. `show` draws it at a time.
+ * nobody's game, so it has no name on it. It is drawn as it is at `start`, and `show` draws it at
+ * another time.
  */
-export function makeGame() {
-  let now = 0
+export function makeGame(start) {
+  let now = start
+  let sky
   const map = paint(W, H, (c) => {
     const { t, steer, close, won } = gameAt(now)
-    const sky = c.createLinearGradient(0, 0, 0, SKYLINE)
-    for (const [at, colour] of [
-      [0, '#3b1c78'],
-      [0.5, '#e2478f'],
-      [1, '#ffb45c'],
-    ])
-      sky.addColorStop(at, colour)
+    sky ??= sunset(c)
     c.fillStyle = sky
     c.fillRect(0, 0, W, SKYLINE)
     const middle = W / 2 - steer * 16

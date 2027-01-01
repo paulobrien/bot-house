@@ -1323,17 +1323,18 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
   function play(on, t) {
     const screen = has.deskScreen
     if (!screen || (!on && !game)) return
-    if (on) {
-      game ??= makeGame()
+    if (on && game) {
       // Smooth enough for a small screen, and much less work than every frame.
-      if (!shown || Math.abs(t - shown) > 1 / 16) game.show((shown = t))
+      if (Math.abs(t - shown) > 1 / 16) game.show((shown = t))
+      return
+    }
+    if (on) game = makeGame((shown = t))
+    else {
+      game.map.dispose()
+      game = null
     }
     screen.material.map = on ? game.map : has.screenArt
     fromScreen.color.set(on ? '#ff9ab8' : '#cfe6df')
-    if (on) return
-    game.map.dispose()
-    game = null
-    shown = 0
   }
 
   /** Puts words on the cards, and takes the rest down. Null is for a board that is only a picture. */

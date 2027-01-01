@@ -283,6 +283,7 @@ export function makeFigure(c) {
     piles.set(key, [...(piles.get(key) ?? []), { ...m, bare, ...onTail.get(m) }])
   }
   const items = []
+  const inHand = []
   const loose = [] // scarves, whose ends move out of the way of the arms
   for (const pile of piles.values()) {
     const [first] = pile
@@ -339,6 +340,7 @@ export function makeFigure(c) {
             ? { x: at[0], y: at[1], w: size[0], h: size[1], round: square }
             : undefined,
         })
+        if (g.morphAttributes.position) loose.push(...object.children)
       } else {
         object = drawn(solid(g, finishOf.material(material)))
         if (g.morphAttributes.position) loose.push(object)
@@ -348,7 +350,8 @@ export function makeFigure(c) {
       }
     }
     homes[first.joint].add(object)
-    if (first.joint !== 'held') items.push({ when: first.when, object, tail: first.tail })
+    if (first.joint === 'held') inHand.push({ when: first.when, object })
+    else items.push({ when: first.when, object, tail: first.tail })
   }
   // The laptop goes on top of the legs, and just clear of whatever is worn in front.
   const desk = new THREE.Vector3(0, hip[1] + 0.1, 0.2)
@@ -420,6 +423,6 @@ export function makeFigure(c) {
     rest: spread * RAD,
     triangles,
     held: held.length ? holding : null,
-    heldWhen: held[0]?.when ?? [],
+    inHand,
   }
 }

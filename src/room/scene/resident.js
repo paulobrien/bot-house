@@ -317,7 +317,7 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
 
   function update(now, dt, beat) {
     furUniforms.uTime.value = now
-    const holding = Boolean(fig.held && fig.heldWhen.includes(at.mode))
+    const holding = fig.inHand.some(({ when }) => when.includes(at.mode))
     const { rest } = fig
     const breath = Math.sin(now * 2.1)
     const go = {
@@ -953,6 +953,9 @@ export function makeResident(look, { routine = () => 'walk', calm = false, layou
     for (const { when, object, tail } of fig.items)
       object.visible = when.includes(doing) && (!tail || tail.fitsBed || lying < 0.5)
     if (fig.held) {
+      // Each has times of its own, and the last one stays until it has been put away.
+      if (holding)
+        for (const { when, object } of fig.inHand) object.visible = when.includes(at.mode)
       fig.held.visible = pose.hold > 0.02
       fig.held.scale.setScalar(Math.max(0.01, pose.hold))
     }

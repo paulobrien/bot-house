@@ -120,6 +120,31 @@ export function frameOf(thing, { flip = false, shift = 0, home = KINDS[thing.is]
   }
 }
 
+/** Numbers that come out by how low their score is, the lowest first, and -1 when there are no more. */
+function makeQueue() {
+  const heap = [] // each is no lower than the one at half its place
+  const swap = (i, k) => ([heap[i], heap[k]] = [heap[k], heap[i]])
+  return {
+    add(what, score) {
+      let i = heap.push({ what, score }) - 1
+      for (let up; i > 0 && heap[(up = (i - 1) >> 1)].score > heap[i].score; i = up) swap(i, up)
+    },
+    next() {
+      if (!heap.length) return -1
+      swap(0, heap.length - 1)
+      const { what } = heap.pop()
+      for (let i = 0; ;) {
+        let low = i
+        for (const k of [2 * i + 1, 2 * i + 2])
+          if (k < heap.length && heap[k].score < heap[low].score) low = k
+        if (low === i) return what
+        swap(i, low)
+        i = low
+      }
+    },
+  }
+}
+
 /** How far the middle of a chair is from the edge of its table when somebody sits there. */
 const SAT_UP = 0.52
 
@@ -249,14 +274,15 @@ function arrange(room) {
     const far = new Float64Array(area.length).fill(Infinity)
     const before = new Int32Array(area.length).fill(-1)
     const [bx, bz] = at(b)
-    const guess = (i) => Math.hypot(at(i)[0] - bx, at(i)[1] - bz)
-    const open = new Set([a])
+    const open = makeQueue()
+    const look = (i) => open.add(i, far[i] + Math.hypot(at(i)[0] - bx, at(i)[1] - bz))
+    const done = new Uint8Array(area.length)
     far[a] = 0
-    while (open.size) {
-      let i = -1
-      for (const o of open) if (i < 0 || far[o] + guess(o) < far[i] + guess(i)) i = o
-      if (i === b) break
-      open.delete(i)
+    look(a)
+    for (let i = open.next(); i >= 0 && i !== b; i = open.next()) {
+      // It is in the queue once for each shorter way to it that was found.
+      if (done[i]) continue
+      done[i] = 1
       for (const n of around(i)) {
         if (area[n] !== main.id) continue
         const [p, q] = [at(i), at(n)]
@@ -268,7 +294,8 @@ function arrange(room) {
         if (cost < far[n] - 1e-9) {
           far[n] = cost
           before[n] = i
-          open.add(n)
+          done[n] = 0
+          look(n)
         }
       }
     }

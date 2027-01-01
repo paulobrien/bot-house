@@ -5,6 +5,8 @@ import { Surface, TooSlow } from './surface.js'
 const r2 = (n) => Math.round(n * 100) / 100 || 0
 const at3 = (v) => `[${v.map(r2).join(', ')}]`
 const CELL = 0.04
+/** With more points than this in a cell, they are looked at in smaller groups. */
+const MANY = 64
 /** One number for each cell. Nothing is further than 5 from the middle. */
 const keyOf = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512)
 
@@ -28,34 +30,69 @@ function pointsOf({ geometry }) {
       )
   return out
 }
+/** Points by the cell that they are in, with the box round those in each. */
+function gridOf(all, size = CELL) {
+  const grid = new Map()
+  for (const p of all) {
+    const [x, y, z] = p
+    const key = keyOf(Math.floor(x / size), Math.floor(y / size), Math.floor(z / size))
+    let pile = grid.get(key)
+    if (!pile) grid.set(key, (pile = { points: [], min: [...p], max: [...p] }))
+    pile.points.push(p)
+    for (let i = 0; i < 3; i++) {
+      if (p[i] < pile.min[i]) pile.min[i] = p[i]
+      if (p[i] > pile.max[i]) pile.max[i] = p[i]
+    }
+  }
+  return grid
+}
+/** How far a point is from a box. Nothing in the box can be nearer than that. */
+function offBox([x, y, z], { min, max }) {
+  const dx = Math.max(min[0] - x, 0, x - max[0])
+  const dy = Math.max(min[1] - y, 0, y - max[1])
+  const dz = Math.max(min[2] - z, 0, z - max[2])
+  return Math.sqrt(dx * dx + dy * dy + dz * dz)
+}
 const every = (list, most) =>
   list.length <= most
     ? list
     : Array.from({ length: most }, (_, i) => list[Math.floor((i * list.length) / most)])
-/** How far apart two shapes are, at their nearest, and the step that would bring them together. */
+/**
+ * How far apart two shapes are, at their nearest, and the step that would bring them together. Small,
+ * detailed parts have thousands of points close by, so what cannot be nearer is not looked at.
+ */
 function apart(a, b) {
-  let [best, step] = [Infinity, [0, 0, 0]]
-  for (const p of a.few) {
-    const cell = p.map((v) => Math.floor(v / CELL))
-    const look = (points) => {
-      for (const q of points) {
-        const d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])
-        if (d < best) [best, step] = [d, q.map((v, i) => v - p[i])]
-      }
+  let [best, from, to] = [Infinity, null, null]
+  const look = (p, pile) => {
+    if (pile.points.length > MANY) {
+      pile.parts ??= [...gridOf(pile.points, CELL / 4).values()]
+      for (const part of pile.parts) if (offBox(p, part) < best) lookAt(p, part.points)
+    } else lookAt(p, pile.points)
+  }
+  const lookAt = (p, points) => {
+    for (const q of points) {
+      const [x, y, z] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
+      const d = Math.sqrt(x * x + y * y + z * z)
+      if (d < best) [best, from, to] = [d, p, q]
     }
+  }
+  for (const p of a.few) {
+    if (offBox(p, b) >= best) continue
+    const cell = p.map((v) => Math.floor(v / CELL))
     let alone = true
     for (let x = -1; x <= 1; x++)
       for (let y = -1; y <= 1; y++)
         for (let z = -1; z <= 1; z++) {
-          const points = b.grid.get(keyOf(cell[0] + x, cell[1] + y, cell[2] + z))
-          if (!points) continue
+          const pile = b.grid.get(keyOf(cell[0] + x, cell[1] + y, cell[2] + z))
+          if (!pile) continue
           alone = false
-          look(points)
+          if (offBox(p, pile) < best) look(p, pile)
         }
-    if (alone) look(b.few)
+    // Anything that is not in the cells around it is at least one cell away.
+    if (alone && best > CELL) lookAt(p, b.few)
     if (best < 0.004) break
   }
-  return { gap: best, step }
+  return { gap: best, step: to ? to.map((v, i) => v - from[i]) : [0, 0, 0] }
 }
 
 /**
@@ -124,11 +161,7 @@ function measure(raw) {
     .filter((m) => !m.trim)
     .map((m) => {
       const all = pointsOf(m)
-      const grid = new Map()
-      for (const p of all) {
-        const key = keyOf(...p.map((v) => Math.floor(v / CELL)))
-        ;(grid.get(key) ?? grid.set(key, []).get(key)).push(p)
-      }
+      const grid = gridOf(all)
       const other =
         c.parts.find((p) => p.name === m.name).mirror &&
         made.find((o) => o.name === m.name && !o.trim) !== m

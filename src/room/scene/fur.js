@@ -41,10 +41,20 @@ export function fur(
     vertexColors: marked,
   })
   const n = (x) => x.toFixed(4)
+  // The ends of a scarf move out of the way, and the fur has to move with the cloth and not in to it.
+  const folds = Boolean(geometry.morphAttributes.position) && !skeleton
+  if (folds && !geometry.morphTargetsRelative) {
+    for (const name of ['position', 'normal']) {
+      const from = geometry.attributes[name].array
+      for (const { array } of geometry.morphAttributes[name] ?? [])
+        for (let i = 0; i < array.length; i++) array[i] -= from[i]
+    }
+    geometry.morphTargetsRelative = true
+  }
   const last = { value: shells - 1 }
   // Without this, shapes with different settings would share one program.
   material.customProgramCacheKey = () =>
-    `fur ${length} ${fine} ${face ? Object.values(face).join() : ''} ${hides}`
+    `fur ${length} ${fine} ${face ? Object.values(face).join() : ''} ${hides} ${folds}`
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = furUniforms.uTime
     shader.uniforms.uLast = last
@@ -60,7 +70,7 @@ export function fur(
         vH = float(gl_InstanceID) / uLast;
         vP = position;
         vec3 lean = vec3(sin(uTime * 1.3 + position.y * 7.0) * .12, -.55, cos(uTime * 1.1 + position.x * 6.0) * .1);
-        vec3 transformed = position + (normal * vH + lean * vH * vH) * ${n(length)};`,
+        vec3 transformed = position + (${folds ? 'objectNormal' : 'normal'} * vH + lean * vH * vH) * ${n(length)};`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -106,6 +116,8 @@ export function fur(
     mesh = new THREE.InstancedMesh(geometry, material, shells)
     const same = new THREE.Matrix4()
     for (let i = 0; i < shells; i++) mesh.setMatrixAt(i, same)
+    // A repeated shape is not given this by itself. All of the copies move alike.
+    if (folds) mesh.morphTargetInfluences = [0]
   }
   mesh.frustumCulled = false
   mesh.receiveShadow = true

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { DECOR } from '../src/room/scene/decor.js'
 import { HABITS, PLANT } from '../src/room/scene/habits.js'
 import { HOME_FORMAT, HOME_LIMITS, readHome, usualHome } from '../src/room/scene/home.js'
@@ -705,4 +705,25 @@ test('opens a door towards whoever is there, unless something is in its way', ()
   assert.ok(pull(-1, near), 'beside where it swings')
   const under = { is: 'plant', at: [2.6, 0.9], high: 0.8 }
   assert.equal(pull(-1, under), undefined)
+})
+
+test('finding the way across a large room is little work', () => {
+  const plant = (x, z) => ({ is: 'plant', at: [x, z] })
+  const { home: big, problems } = home(
+    [{ is: 'sofa', at: [3.5, 3.5] }, plant(5, 2), plant(2, 5), plant(5, 5)],
+    { size: [7, 7] },
+  )
+  assert.deepEqual(problems, [])
+  const { route, spots } = layoutOf(big.rooms[0])
+  const measured = mock.method(Math, 'hypot')
+  let most = 0
+  for (const a of spots)
+    for (const b of spots) {
+      measured.mock.resetCalls()
+      if (a !== b) assert.ok(route([a.x, a.z], [b.x, b.z]).length > 0)
+      most = Math.max(most, measured.mock.callCount())
+    }
+  measured.mock.restore()
+  // It was over a million when everything still to be looked at was measured at every step.
+  assert.ok(most < 200_000, `${most} distances`)
 })

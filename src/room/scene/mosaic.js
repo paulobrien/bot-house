@@ -25,20 +25,11 @@ export function makeMosaic(holder, canvas) {
       const [left, top] = [x - wide / 2, y - high / 2]
       const dots = canvas.width / canvas.clientWidth
       c.clearRect(0, 0, ACROSS, DOWN)
-      // Each square is one point of the picture, which moves a little as the picture does.
-      for (let j = 0; j < DOWN; j++)
-        for (let i = 0; i < ACROSS; i++)
-          c.drawImage(
-            canvas,
-            (left + ((i + 0.5) * wide) / ACROSS) * dots,
-            (top + ((j + 0.5) * high) / DOWN) * dots,
-            1,
-            1,
-            i,
-            j,
-            1,
-            1,
-          )
+      // Each square is one point of the picture, which moves a little as the picture does. All of them
+      // are taken at once, as each look at the picture makes the graphics card stop and wait.
+      c.imageSmoothingEnabled = false
+      const part = [left, top, wide, high].map((v) => v * dots)
+      c.drawImage(canvas, ...part, 0, 0, ACROSS, DOWN)
       Object.assign(patch.style, {
         width: `${wide}px`,
         height: `${high}px`,
@@ -47,7 +38,9 @@ export function makeMosaic(holder, canvas) {
       })
       patch.hidden = false
     },
-    hide: () => (patch.hidden = true),
+    hide() {
+      if (!patch.hidden) patch.hidden = true
+    },
     remove: () => patch.remove(),
   }
 }

@@ -249,7 +249,7 @@ export function addFittings(make, o) {
       const used = inUse('wash', t)
       run((now, { washing }) => {
         flow.visible = used && washing
-        flow.scale.x = 1 + Math.sin(now * 30) * 0.12
+        if (flow.visible) flow.scale.x = 1 + Math.sin(now * 30) * 0.12
       })
       // A cup with a toothbrush, and some soap
       const right = w / 2 - Math.min(0.06, side / 2)
@@ -402,6 +402,7 @@ export function addFittings(make, o) {
       flames.traverse((m) => moves.add(m))
       flames.visible = t.lit
       run((now) => {
+        if (!flames.visible) return
         tongues.forEach(({ flame, tall }, i) => {
           const s = 1 + Math.sin(now * (7 + i * 1.3) + i * 2) * 0.13 + Math.sin(now * 13 + i) * 0.06
           flame.scale.set(tall * 0.62, tall * s, tall * 0.5)
