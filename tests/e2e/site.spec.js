@@ -209,8 +209,9 @@ test('says if the fire is lit, and keeps the keyboard in place as buttons go', a
 })
 
 test('has it walk through the door to another room, and straight back', async ({ page }) => {
-  // The walk takes about 130 pictures, however slowly they come. Small ones are quicker to draw.
-  test.setTimeout(420_000)
+  // Each walk takes up to 150 pictures, however slowly they come: about 2 seconds each without a
+  // graphics card. Small ones are quicker to draw.
+  test.setTimeout(660_000)
   await page.setViewportSize({ width: 480, height: 320 })
   const panel = await openRooms(page)
   await panel.getByRole('button', { name: 'Try a house' }).click()
@@ -222,7 +223,7 @@ test('has it walk through the door to another room, and straight back', async ({
   await expect(globe).toBeHidden({ timeout: 240_000 })
   // The door is still closing behind it, and has to open again.
   await page.getByLabel('Which room').selectOption('Living room')
-  await expect(globe).toBeVisible({ timeout: 170_000 })
+  await expect(globe).toBeVisible({ timeout: 360_000 })
 })
 
 test('shows the whole house, keeps that, and goes back in to a room', async ({ page }) => {
