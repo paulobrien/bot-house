@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { fur } from '../src/room/scene/fur.js'
-import { later, paint, weave, wood } from '../src/room/scene/paint.js'
+import { later, paint, puff, weave, wood } from '../src/room/scene/paint.js'
 import { SphereGeometry } from 'three'
 
 const pen = new Proxy({}, { get: () => () => {}, set: () => true })
@@ -45,6 +45,34 @@ test('pictures can be left to be painted later, each of them once', () => {
   paint(8, 8, () => drawn++, { same: 'wanted at once' })
   for (const picture of left) picture()
   assert.equal(drawn, 2)
+})
+
+test('a picture that rooms share is sent to the graphics card once', () => {
+  const make = () => paint(8, 8, () => {}, { same: 'sent once' })
+  const { source } = make()
+  const { version } = source
+  make()
+  make()
+  assert.equal(source.version, version)
+})
+
+test('one that is still to be painted is painted once, however often it changes', () => {
+  let drawn = 0
+  const [picture, waiting] = later(() => paint(8, 8, () => drawn++))
+  picture.redraw()
+  picture.redraw()
+  assert.equal(drawn, 0)
+  for (const one of waiting) one()
+  assert.equal(drawn, 1)
+  picture.redraw()
+  assert.equal(drawn, 2)
+})
+
+test('steam is painted for the next room when the one before it was given up', () => {
+  const [, first] = later(() => puff())
+  const [, second] = later(() => puff())
+  assert.equal(first.size, 1)
+  assert.equal(second.size, 1)
 })
 
 test('fur of every length is drawn by one program', () => {

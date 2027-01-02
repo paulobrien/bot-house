@@ -1061,21 +1061,22 @@ export function makeStage(renderer, clock, room, environment, { shadows = 2048 }
     blanket.geometry.computeVertexNormals()
   }
   // Letters that drift up from someone asleep.
+  const letter = (c, w) => {
+    c.font = '700 52px system-ui, sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = '#fff6df'
+    c.strokeStyle = 'rgba(60,45,35,.55)'
+    c.lineWidth = 6
+    c.strokeText('z', w / 2, w / 2)
+    c.fillText('z', w / 2, w / 2)
+  }
   const zeds = Array.from({ length: 3 }, () => {
     const z = new THREE.Sprite(
       new THREE.SpriteMaterial({
         transparent: true,
         depthWrite: false,
-        map: P.paint(64, 64, (c, w) => {
-          c.font = '700 52px system-ui, sans-serif'
-          c.textAlign = 'center'
-          c.textBaseline = 'middle'
-          c.fillStyle = '#fff6df'
-          c.strokeStyle = 'rgba(60,45,35,.55)'
-          c.lineWidth = 6
-          c.strokeText('z', w / 2, w / 2)
-          c.fillText('z', w / 2, w / 2)
-        }),
+        map: P.paint(64, 64, letter, { same: 'sleep' }),
       }),
     )
     z.visible = false

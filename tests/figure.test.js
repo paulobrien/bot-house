@@ -72,3 +72,25 @@ test('the ends of a scarf move out of the way, whatever it is made of', () => {
     for (const each of ends) assert.equal(each.morphTargetInfluences[0], 0.5, material)
   }
 })
+
+test('a scarf of any material can go round an arm', () => {
+  const file = JSON.parse(readFileSync('src/room/scene/characters/jolly.json', 'utf8'))
+  const over = file.parts.find((p) => p.on === 'rightArm').name
+  for (const material of ['cloth', 'wool']) {
+    const band = { name: 'band', on: 'rightArm', shape: 'scarf', material, over, top: 0.6 }
+    figure({ ...band, width: 0.05, ends: [-0.02, 0.02], hang: 0.1 }).tuck(1)
+  }
+})
+
+test('glass bends with an arm, and shows its marks', () => {
+  const file = JSON.parse(readFileSync('src/room/scene/characters/jolly.json', 'utf8'))
+  file.materials.ice = { finish: 'glass', colour: '#88aaff' }
+  file.parts.find((p) => p.on === 'rightArm').material = 'ice'
+  const bends = []
+  for (const { object } of makeFigure(readCharacter(file).character).items)
+    object.traverse((each) => each.isSkinnedMesh && each.material.transparent && bends.push(each))
+  assert.ok(bends.length > 0)
+  for (const { material } of bends)
+    for (const chunk of ['skinning_vertex', 'morphtarget_vertex', 'color_vertex'])
+      assert.ok(material.vertexShader.includes(`#include <${chunk}>`), chunk)
+})

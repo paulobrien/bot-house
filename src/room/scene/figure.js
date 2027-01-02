@@ -340,7 +340,8 @@ export function makeFigure(c) {
             ? { x: at[0], y: at[1], w: size[0], h: size[1], round: square }
             : undefined,
         })
-        if (g.morphAttributes.position) loose.push(...object.children)
+        // Fur round an arm or a tail bends with that, and has no ends to move.
+        if (g.morphAttributes.position && !rig) loose.push(...object.children)
       } else {
         object = drawn(solid(g, finishOf.material(material)))
         if (g.morphAttributes.position) loose.push(object)

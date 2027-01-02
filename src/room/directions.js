@@ -20,6 +20,7 @@ function range(rule) {
   switch (rule.is) {
     case 'group':
       return `{ ${Object.entries(rule.fields)
+        .filter(([, { unused }]) => !unused)
         .map(([name, field]) => `${name}: ${range(field)}${need(field)}`)
         .join(', ')} }`
     case 'number':
@@ -27,7 +28,7 @@ function range(rule) {
     case 'list':
       return `${rule.length.join(' or ')} numbers, ${rule.min} to ${rule.max}`
     case 'points':
-      return `${rule.least} to ${LIMITS.points} points of ${rule.sizes.join(' or ')} numbers, ${rule.min} to ${rule.max}`
+      return `${rule.least} to ${LIMITS.points} points of ${rule.sizes.join(' or ')} numbers, ${rule.min} to ${rule.max}${rule.radius ? ', and no radius below 0' : ''}`
     case 'choice':
       return rule.choices.map((choice) => `"${choice}"`).join(' or ')
     default:

@@ -15,6 +15,8 @@ const num = (min, max, fallback) => ({ is: 'number', min, max, fallback })
 const flag = { is: 'flag', fallback: false }
 const list = (length, min, max, fallback) => ({ is: 'list', length, min, max, fallback })
 const points = (sizes, least, min = -1.2, max = 2) => ({ is: 'points', sizes, least, min, max })
+/** Points that have a radius, which cannot be below 0. */
+const radii = (...rule) => ({ ...points(...rule), radius: true })
 const words = (choices, fallback) => ({ is: 'choice', choices, fallback })
 const material = { is: 'material' }
 const part = (fallback) => ({ is: 'part', fallback })
@@ -24,11 +26,16 @@ const edge = {
   ...group({ material, width: num(0.002, 0.03, 0.006), hem: { is: 'flag', fallback: true } }),
   optional: true,
 }
+/** Only a wrap has a hem to leave plain. Files can have it anywhere, so the directions leave it out. */
+const edgeNoHem = {
+  ...edge,
+  fields: { ...edge.fields, hem: { ...edge.fields.hem, unused: true } },
+}
 export const SHAPES = {
   ball: { size: list([3], 0.002, 0.6), chubby: num(0, 0.3, 0) },
-  turned: { outline: points([2], 2), deep: num(0.1, 2, 1), corners: flag, toes: num(0, 1, 0) },
+  turned: { outline: radii([2], 2), deep: num(0.1, 2, 1), corners: flag, toes: num(0, 1, 0) },
   tube: { points: points([3], 2), width: num(0.001, 0.2), closed: flag },
-  sweep: { points: points([4, 5], 2) },
+  sweep: { points: radii([4, 5], 2) },
   curl: { size: num(0.008, 0.2), width: num(0.002, 0.05), turns: num(0.5, 3, 1), flip: flag },
   wrap: {
     over: part('body'),
@@ -48,9 +55,14 @@ export const SHAPES = {
     width: num(0.01, 0.2),
     gap: num(0, 90, 20),
     loose: num(0, 0.15, 0.03),
-    edge,
+    edge: edgeNoHem,
   },
-  puff: { outline: { is: 'outline' }, size: num(0.01, 0.6), thick: num(0.002, 0.2, 0.03), edge },
+  puff: {
+    outline: { is: 'outline' },
+    size: num(0.01, 0.6),
+    thick: num(0.002, 0.2, 0.03),
+    edge: edgeNoHem,
+  },
   box: { size: list([3], 0.002, 1), round: num(0, 0.2, 0.01) },
   scarf: {
     over: part('body'),

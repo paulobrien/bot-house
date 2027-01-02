@@ -22,6 +22,10 @@ export function later(make) {
 
 /** Pictures that can be used again, by what they are of. They go once nothing uses them. */
 const known = new Map()
+/** Takes what has gone off that list, unless it has been made again since. */
+const gone = new FinalizationRegistry((same) => {
+  if (!known.get(same)?.deref()) known.delete(same)
+})
 
 /** With `same`, which says all that it depends on, one that is in use already is used again. */
 export function paint(width, height, draw, { repeat, data = false, same } = {}) {
@@ -33,22 +37,24 @@ export function paint(width, height, draw, { repeat, data = false, same } = {}) 
     const context = canvas.getContext('2d')
     made = { source: new THREE.TextureSource(canvas), fresh: true }
     const once = made
-    made.paint = () => {
-      if (once.fresh) draw(context, width, height)
-      once.fresh = false
-    }
     made.again = () => {
       draw(context, width, height)
       once.fresh = false
+      once.source.needsUpdate = true
     }
-    if (same) known.set(same, new WeakRef(made))
+    made.paint = () => {
+      if (once.fresh) once.again()
+    }
+    if (same) {
+      known.set(same, new WeakRef(made))
+      gone.register(made, same)
+    }
   }
   if (!waiting) made.paint()
   else if (made.fresh) waiting.add(made.paint)
   const texture = new THREE.CanvasTexture(made.source.data)
-  // The graphics card keeps one copy for all that share this.
+  // The graphics card keeps one copy for all that share this, and is sent it only once it is painted.
   texture.source = made.source
-  texture.needsUpdate = true
   texture.made = made
   if (!data) texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
@@ -57,6 +63,8 @@ export function paint(width, height, draw, { repeat, data = false, same } = {}) 
     texture.repeat.set(...repeat)
   }
   texture.redraw = () => {
+    // One that is still to be painted will be painted as things are then.
+    if (made.fresh) return
     made.again()
     texture.needsUpdate = true
   }
@@ -636,16 +644,20 @@ export const flooring = (kind, colour, [wide, deep]) => {
   )
 }
 
-let puffs
 /** A soft white puff, for steam. */
 export const puff = () =>
-  (puffs ??= paint(64, 64, (c, w) => {
-    const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
-    g.addColorStop(0, 'rgba(255,255,255,.8)')
-    g.addColorStop(1, 'rgba(255,255,255,0)')
-    c.fillStyle = g
-    c.fillRect(0, 0, w, w)
-  }))
+  paint(
+    64,
+    64,
+    (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
+      g.addColorStop(0, 'rgba(255,255,255,.8)')
+      g.addColorStop(1, 'rgba(255,255,255,0)')
+      c.fillStyle = g
+      c.fillRect(0, 0, w, w)
+    },
+    { same: 'steam' },
+  )
 
 export const PLAIN_PICTURES = {
   plain: (colour) => (c, w, h) => {

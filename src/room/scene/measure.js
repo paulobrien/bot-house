@@ -7,6 +7,8 @@ const at3 = (v) => `[${v.map(r2).join(', ')}]`
 const CELL = 0.04
 /** With more points than this in a cell, they are looked at in smaller groups. */
 const MANY = 64
+/** How many distances are measured for one character before giving up, which is far more than any needs. */
+const MOST_DISTANCES = 2_000_000_000
 /** One number for each cell. Nothing is further than 5 from the middle. */
 const keyOf = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512)
 
@@ -59,10 +61,11 @@ const every = (list, most) =>
     : Array.from({ length: most }, (_, i) => list[Math.floor((i * list.length) / most)])
 /**
  * How far apart two shapes are, at their nearest, and the step that would bring them together. Small,
- * detailed parts have thousands of points close by, so what cannot be nearer is not looked at.
+ * detailed parts have thousands of points close by, so what cannot be nearer is not looked at. Nor is
+ * anything that is not nearer than `most`, and the gap is that if nothing is. `work.distances` is how many can still be measured.
  */
-function apart(a, b) {
-  let [best, from, to] = [Infinity, null, null]
+function apart(a, b, work, most = Infinity) {
+  let [best, from, to] = [most, null, null]
   const look = (p, pile) => {
     if (pile.points.length > MANY) {
       pile.parts ??= [...gridOf(pile.points, CELL / 4).values()]
@@ -70,6 +73,11 @@ function apart(a, b) {
     } else lookAt(p, pile.points)
   }
   const lookAt = (p, points) => {
+    work.distances -= points.length
+    if (work.distances < 0)
+      throw new TooSlow(
+        'It is too slow to check. Use fewer parts, or fewer points in those that are close together.',
+      )
     for (const q of points) {
       const [x, y, z] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
       const d = Math.sqrt(x * x + y * y + z * z)
@@ -156,7 +164,7 @@ function measure(raw) {
   if (problems.length) return nothing
 
   const always = c.parts.length
-  const work = { left: MOST_MEASURES, rows: MOST_ROWS }
+  const work = { left: MOST_MEASURES, rows: MOST_ROWS, distances: MOST_DISTANCES }
   const things = made
     .filter((m) => !m.trim)
     .map((m) => {
@@ -203,18 +211,14 @@ function measure(raw) {
   /** How far apart two boxes are. Two shapes are never nearer than that. */
   const between = (a, b) =>
     Math.max(...[0, 1, 2].map((n) => Math.max(a.min[n] - b.max[n], b.min[n] - a.max[n])))
-  const gaps = new Map()
-  const gapOf = (i, k) => {
-    const key = i * own.length + k
-    return gaps.get(key) ?? gaps.set(key, apart(own[i], own[k])).get(key)
-  }
   for (let i = 0; i < own.length; i++)
     for (let k = i + 1; k < own.length; k++) {
       const [a, b] = [own[i], own[k]]
       const reach = a.reach + b.reach + 0.008
       // Measuring is slow, so not what is already joined, or too far away to touch.
       if (find(i) === find(k) || between(a, b) > reach) continue
-      if (gapOf(i, k).gap < reach || inside(a, b) || inside(b, a)) group[find(i)] = find(k)
+      if (apart(a, b, work, reach).gap < reach || inside(a, b) || inside(b, a))
+        group[find(i)] = find(k)
     }
   function inside(a, b) {
     if (!['ball', 'turned', 'sweep', 'box', 'puff'].includes(b.shape) || a.few.length === 0)
@@ -232,7 +236,7 @@ function measure(raw) {
       if (find(k) === find(i)) return
       const boxes = between(m, o)
       if (boxes > 0.3 || (best && boxes >= best.gap)) return
-      const g = i < k ? gapOf(i, k) : gapOf(k, i)
+      const g = i < k ? apart(m, o, work, best?.gap) : apart(o, m, work, best?.gap)
       if (!best || g.gap < best.gap)
         best = { gap: g.gap, step: i < k ? g.step : g.step.map((v) => -v), to: o }
     })

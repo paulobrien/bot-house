@@ -214,7 +214,8 @@ export function makeRoom(
   }
   // Phones and tablets are small enough that finer fur would not be seen, and run on a battery.
   let level = matchMedia('(pointer: coarse)').matches ? 1 : 0
-  let stage = build(here)
+  // It is painted once it is known what there is to show.
+  let stage = build(here, true)
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 80)
 
   let choice = 'clock'
@@ -360,7 +361,7 @@ export function makeRoom(
     const from = here
     if (from.stage && from !== there) tidy(from)
     here = there
-    stage = build(there)
+    stage = build(there, true)
     if (whole && from !== there && placeOf(from)) {
       // Everything is measured from the room it is in, so the camera moves to stay where it was.
       gap.copy(placeOf(from)).sub(placeOf(there))
@@ -371,6 +372,7 @@ export function makeRoom(
     stage.outside.set(seenOutside)
     stage.pinUp(pinned)
     stage.tick()
+    build(there)
     stage.curtains(closed, 1)
     stage.light(time, 1, { lamp, power: part === 'office' ? 1 : 0 })
     resident.live(there.layout, door, now)
@@ -627,14 +629,16 @@ export function makeRoom(
   }
   /** Builds a room that nobody is in, if it is not there yet. */
   function furnishEmpty(one, slowly) {
-    const there = one.stage
-    build(one, slowly)
-    if (there) return
-    tidy(one)
-    one.stage.outside.set(seenOutside)
-    one.stage.pinUp(pinned)
-    one.stage.tick()
-    one.stale = 2.5
+    if (!one.stage) {
+      build(one, true)
+      tidy(one)
+      one.stage.outside.set(seenOutside)
+      one.stage.pinUp(pinned)
+      one.stage.tick()
+      one.stale = 2.5
+    }
+    // Only now, so that nothing is painted twice.
+    if (!slowly) build(one)
   }
   /** Moves a room on that nobody is in, before it is drawn. */
   function carryOn(one, dt) {
@@ -684,11 +688,15 @@ export function makeRoom(
     await renderer.compileAsync(scene, camera)
     for (const picture of pictures) {
       if (aside()) return
+      const isNew = !sent.has(picture.source)
       renderer.initTexture(picture)
-      await frame()
+      sent.add(picture.source)
+      if (isNew) await frame()
     }
     one.ready = true
   }
+  /** The pictures that the graphics card has been sent. Rooms share many of them. */
+  const sent = new WeakSet()
   const look = makeDoorway(renderer)
   /** What is behind a door that is open, or opening: the room, and the door that leads back. Null if nothing is drawn there. */
   function beyond(one, { thing, open }) {
@@ -1310,6 +1318,7 @@ export function makeRoom(
   watch.observe(holder)
   lookOut()
   settleIn(settle())
+  build(here)
   // The room that it began with is built, but has never been drawn if it is in another.
   for (const one of rooms) if (one !== here) one.ready = false
   if (view?.whole) {
@@ -1482,8 +1491,13 @@ export function makeRoom(
     picture: () => proofSheet(renderer, resident.look, environment),
     dispose() {
       if (gone) return
-      api.play(false)
+      // First of all, or stopping would draw it once more, and build any rooms that are not there yet.
       gone = true
+      playing = false
+      clearInterval(minutes)
+      hush()
+      sound()
+      renderer.setAnimationLoop(null)
       clearTimeout(settling)
       document.removeEventListener('pointerup', touched)
       holder.removeEventListener('keydown', steer)

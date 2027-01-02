@@ -176,8 +176,10 @@ export function makeOutside(scene, hole, z, { number = 1, like = null } = {}) {
   )
   const DROPS = 90
   const drops = new Float32Array(DROPS * 6)
-  const drop = (i, [x, y, at]) => drops.set([x, y, at, x - 0.015, y + 0.13, at], i * 6)
-  for (let i = 0; i < DROPS; i++) drop(i, place())
+  for (let i = 0; i < DROPS; i++) {
+    const [x, y, at] = place()
+    drops.set([x, y, at, x - 0.015, y + 0.13, at], i * 6)
+  }
   const rainShape = new THREE.BufferGeometry()
   rainShape.setAttribute('position', new THREE.BufferAttribute(drops, 3))
   const rain = new THREE.LineSegments(
@@ -240,11 +242,15 @@ export function makeOutside(scene, hole, z, { number = 1, like = null } = {}) {
       if (weather === 'storm' && dt && flash < 0.9) thick = Math.sin((flash / 0.9) * Math.PI) * 0.4
       veil.material.opacity = thick
       veil.visible = thick > 0
+      // Nothing falls in a still room.
+      if (!dt) return
       if (fall) {
         for (let i = 0; i < fall.many * 3; i += 3) {
           bits[i] += Math.sin(t * 0.8 + i) * dt * fall.sway
           bits[i + 1] -= dt * fall.speed * (1 + (i % 7) * 0.12)
-          if (bits[i + 1] < low) bits.set([hole.x - 1.1 + Math.random() * 2.2, high], i)
+          if (bits[i + 1] >= low) continue
+          bits[i] = hole.x - 1.1 + Math.random() * 2.2
+          bits[i + 1] = high
         }
         bitShape.attributes.position.needsUpdate = true
       }
@@ -252,7 +258,8 @@ export function makeOutside(scene, hole, z, { number = 1, like = null } = {}) {
         for (let i = 0; i < DROPS; i++) {
           let y = drops[i * 6 + 1] - dt * (2.6 + (i % 5) * 0.2)
           if (y < low - 0.13) y += high - low + 0.13
-          drop(i, [drops[i * 6], y, drops[i * 6 + 2]])
+          drops[i * 6 + 1] = y
+          drops[i * 6 + 4] = y + 0.13
         }
         rainShape.attributes.position.needsUpdate = true
       }

@@ -72,15 +72,43 @@ const glass = ({ colour, second = '#fff1cf' }) =>
     transparent: true,
     depthWrite: false,
     uniforms: { a: { value: new THREE.Color(colour) }, b: { value: new THREE.Color(second) } },
-    vertexShader:
-      'varying vec3 n; varying vec3 e; varying float y; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); y = normal.y; gl_Position = projectionMatrix * p; }',
-    fragmentShader: `uniform vec3 a; uniform vec3 b; varying vec3 n; varying vec3 e; varying float y;
+    // It bends, folds and has marks on it, as everything else can.
+    vertexShader: `varying vec3 n; varying vec3 e; varying float y;
+      #include <common>
+      #include <color_pars_vertex>
+      #include <morphtarget_pars_vertex>
+      #include <skinning_pars_vertex>
+      void main() {
+        #include <color_vertex>
+        #include <beginnormal_vertex>
+        #include <morphnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <defaultnormal_vertex>
+        #include <begin_vertex>
+        #include <morphtarget_vertex>
+        #include <skinning_vertex>
+        #include <project_vertex>
+        n = normalize(transformedNormal);
+        e = normalize(-mvPosition.xyz);
+        y = objectNormal.y;
+      }`,
+    fragmentShader: `#include <common>
+      #include <color_pars_fragment>
+      uniform vec3 a; uniform vec3 b; varying vec3 n; varying vec3 e; varying float y;
       void main() {
         float rim = pow(1. - max(0., dot(normalize(n), normalize(e))), 2.2);
         float low = smoothstep(.1, -1., y);
         float shine = smoothstep(.965, .99, dot(normalize(n), normalize(vec3(-.5, .6, .65))));
-        vec3 c = mix(a, b, low) * (.8 + rim * .6 + low * .5) + shine;
-        gl_FragColor = vec4(c, min(1., .16 + rim * .8 + low * .6 + shine * .7));
+        vec3 c = mix(a, b, low) * (.8 + rim * .6 + low * .5);
+        float solid = .16 + rim * .8 + low * .6;
+        #ifdef USE_COLOR
+          // A mark is paint on the glass, so less can be seen through it.
+          float mark = smoothstep(.02, .2, distance(vColor.rgb, vec3(1.)));
+          c = mix(c, a * vColor.rgb, mark);
+          solid = mix(solid, .85, mark);
+        #endif
+        gl_FragColor = vec4(c + shine, min(1., solid + shine * .7));
         #include <colorspace_fragment>
       }`,
   })

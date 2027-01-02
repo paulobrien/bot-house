@@ -55,6 +55,13 @@ test('the directions give the limits that the checks use', async () => {
   assert.ok(text.includes(`${LIMITS.parts} parts`))
   for (const name of [FACE, JOINT_SETTINGS, MATERIAL_SETTINGS].flatMap(Object.keys))
     assert.match(text, new RegExp(`^\\| \`[a-z ]+\` \\| \`${name}\` \\|`, 'm'))
+  const row = (shape, name) =>
+    text.split('\n').find((line) => line.startsWith(`| \`${shape}\` | \`${name}\` |`))
+  assert.match(row('turned', 'outline'), /no radius below 0/)
+  assert.match(row('sweep', 'points'), /no radius below 0/)
+  assert.match(row('wrap', 'edge'), /hem/)
+  // It does nothing in these, though a file can have it.
+  for (const shape of ['collar', 'puff']) assert.doesNotMatch(row(shape, 'edge'), /hem/)
 })
 
 test('a mistake that stopped the checks is explained', () => {
